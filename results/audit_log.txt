@@ -1,0 +1,29 @@
+================================================================
+Audit of the earlier project's movie dataset
+================================================================
+
+[1/4] Prior file: 17,034 rows; matched to TMDB snapshot by id: 10,028
+/usr/local/lib/python3.13/site-packages/pandas/core/arraylike.py:402: RuntimeWarning: divide by zero encountered in log10
+  result = getattr(ufunc, method)(*inputs, **kwargs)
+                        status  n_movies  share_of_prior_file
+     Not in 2017 TMDB snapshot      7006             0.411295
+                  Matches TMDB      4435             0.260362
+Imputed (TMDB revenue unknown)      2730             0.160268
+         Exactly 10x too small      2009             0.117941
+                Other mismatch       854             0.050135
+
+[2/4] Share of each status by TRUE revenue band:
+status        Exactly 10x too small  Matches TMDB  Other mismatch
+true_revenue                                                     
+<$10M                         0.000         0.864           0.136
+$10-50M                       0.000         0.883           0.116
+$50-100M                      0.873         0.000           0.127
+$100-500M                     0.927         0.000           0.073
+>$500M                        0.947         0.000           0.053
+
+[3/4] Trailer views < 0: 7.6% of rows; trailer likes < 0: 0.1%
+      Encoded file: 67 pre-1930 films, 100% of them have non-zero 'trailer views'
+
+[4/4] On 5,532 matched films: budget elasticity using prior revenue = 0.470 (R^2 0.257); using TMDB revenue = 0.875 (R^2 0.420)
+
+Saved results/prior_data_audit*.csv|json and figures/fig8_prior_data_audit.png
