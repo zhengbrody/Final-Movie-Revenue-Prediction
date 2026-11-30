@@ -1,0 +1,547 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\renewcommand{\ttdefault}{pcr}
+\usepackage[margin=0.72in,columnsep=0.25in]{geometry}
+\usepackage{graphicx,booktabs,amsmath,multirow,array}
+\usepackage[font=footnotesize,labelfont=sc,labelsep=period]{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{cite}
+\usepackage{titlesec}
+\usepackage{abstract}
+
+% IEEE-like section styling
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\titleformat{\section}{\centering\normalsize\scshape}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\itshape}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+\renewcommand{\abstractnamefont}{\normalfont\bfseries\itshape}
+\renewcommand{\abstracttextfont}{\normalfont\bfseries\small}
+\setlength{\absleftindent}{0pt}\setlength{\absrightindent}{0pt}
+\graphicspath{{../figures/}}
+\newcommand{\RR}{R^2}
+
+\title{\vspace{-1.2em}\Large Beyond Prediction: What Drives Movie Box Office Success?\\[2pt]
+\large An Inference-Focused Analysis of Budget, Genre, and Release Timing}
+\author{Zheng Dong\\[1pt]
+\small Department of Electrical and Computer Engineering, University of California San Diego, La Jolla, CA 92093\\
+\small \texttt{z6dong@ucsd.edu}}
+\date{}
+
+\begin{document}
+\twocolumn[
+\maketitle
+\vspace{-2.2em}
+\begin{onecolabstract}
+\noindent\textit{Abstract}---Most movie-revenue studies ask how well revenue can be \emph{predicted}; this
+project asks which pre-release characteristics are \emph{associated} with revenue and how much each one
+explains. Using 4,692 theatrically released films (1980--2016) from the public TMDB metadata, we combine
+hypothesis tests, a multiple regression with heteroskedasticity-robust (HC3) standard errors, a Shapley/LMG
+decomposition of $\RR$ with bootstrap confidence intervals, and a held-out (2011--2016) comparison of
+linear, regularized, and tree-based models. Budget dominates: the conditional budget elasticity is
+0.84 (95\% CI 0.79--0.89), and budget accounts for 62\% of the explained variance in log revenue
+(Shapley $\RR$ = 0.310 of a total 0.503). Genre (13\%) and release month (4\%) matter much less, and most of
+their raw differences are confounded with budget: Adventure films earn $e^{1.38}\!\approx\!4\times$ more than
+other films unconditionally but no more after controls, and the spread between the best and worst release month shrinks by 59\%.
+Robust conditional effects remain for Family/Animation (+33--34\%), Drama ($-33$\%), July
+(+36\% vs.\ the average month), September ($-23$\%), and sequels (+87\%). Nonlinear models add almost nothing out of sample
+(test RMSE 1.63 vs.\ 1.65 log units), while adding post-release audience metrics inflates test $\RR$ from
+0.51 to 0.59, a leakage effect. Finally, a data audit shows that the dataset used in our earlier prediction
+project divided the revenue of every film earning more than \$50M by ten and imputed revenue for 2,730 films
+with no reported box office, which roughly halves the estimated budget elasticity (0.47 vs.\ 0.87).
+\vspace{0.4em}
+
+\noindent\textit{Index Terms}---Box office, statistical inference, robust regression, variance
+decomposition, data quality, confounding.
+\end{onecolabstract}
+\vspace{1.2em}
+]
+
+\section{Introduction}
+\subsection{Motivation}
+Film production is a high-variance business: a small number of releases earn most of the money, and
+studios commit hundreds of millions of dollars long before audiences react. In our sample, the top 10\% of
+films account for 52\% of all revenue. Prior work has documented this ``nobody knows'' uncertainty
+\cite{devany1999} and the roles of budget, stars, and sequels \cite{ravid1999, eliashberg2006}.
+Predictive models that reach a high $\RR$ do not, however, explain \emph{why} a film earns what it earns,
+and a high in-sample fit can hide confounding or leakage.
+
+\subsection{Problem Statement and Research Questions}
+This project is an exploratory and inference-focused analysis, informed by an earlier movie-revenue
+\emph{prediction} project but not a resubmission of its models or results. We ask:
+\begin{enumerate}\itemsep0pt
+\item[\textbf{Q1}] Which characteristics (budget, genre, release timing, runtime, sequel status, language,
+country) are associated with box office revenue?
+\item[\textbf{Q2}] How much of the variation in revenue do budget, genre, and release timing each explain, and
+how uncertain are those shares?
+\item[\textbf{Q3}] Do regularized or nonlinear models predict held-out revenue better than a simple
+linear baseline?
+\end{enumerate}
+
+\subsection{Contributions}
+\begin{enumerate}\itemsep0pt
+\item A documented, reproducible sample (Table~\ref{tab:flow}) and a one-command pipeline.
+\item Marginal-versus-conditional comparisons that show how much of the genre and seasonality
+``effects'' are really budget effects.
+\item A Shapley/LMG decomposition of $\RR$ with bootstrap intervals that directly answers ``how much does
+each factor contribute''.
+\item A held-out model comparison and a leakage experiment, plus assumption checks and five sensitivity
+analyses.
+\item A data-quality audit of the dataset used by the earlier project, which uncovers a systematic
+$10\times$ revenue scaling error, imputed targets, and synthetic trailer features.
+\end{enumerate}
+
+\section{Data}
+\subsection{Source}
+We use the public TMDB metadata snapshot distributed as \emph{The Movies Dataset} \cite{banik2017}
+(45,453 records collected in 2017), which contains worldwide revenue, production budget, genres, release
+date, runtime, original language, production countries, and collection (franchise) membership. TMDB
+financial fields are crowd-sourced, so we treat them as noisy measurements.
+
+\subsection{Sample Construction}
+Table~\ref{tab:flow} lists every filtering step. We keep released feature films (40--240 minutes) from
+1980--2016 (2017 grosses were still accumulating). The largest reduction comes from requiring a reported
+budget \emph{and} revenue: only 4,787 of 30,368 eligible films have both. We drop 87 films whose budget or
+revenue is below \$10,000, because inspection shows these are unit errors (e.g., a budget of ``8'' meaning
+\$8M), and 8 films without a genre.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Sample construction (TMDB snapshot)}
+\label{tab:flow}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Filtering step & Films \\
+\midrule
+Raw TMDB records & 45,453\\
+Valid, de-duplicated TMDB id & 45,422\\
+Status = Released & 44,975\\
+Released 1980--2016 & 32,713\\
+Runtime 40--240 min & 30,368\\
+Budget and revenue reported ($>0$) & 4,787\\
+Budget and revenue $\geq$ \$10,000 & 4,700\\
+At least one genre (\textbf{analysis sample}) & \textbf{4,692}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Variables}
+The outcome is $\log(\text{revenue})$. Predictors are grouped into blocks: \emph{Budget}
+($\log$ budget); \emph{Genre} (17 multi-label indicators for genres with at least 50 films);
+\emph{Release month} (11 dummies); \emph{Era} (release year, linear and quadratic);
+\emph{Sequel}; and \emph{Other} (runtime per 10 minutes, English original language, U.S.\ production).
+All predictors are known before release. Audience metrics (vote count, popularity, average rating) are
+generated \emph{after} release and are used only in a leakage experiment.
+
+\emph{Sequel versus ``franchise''.} TMDB tags the first film of a series as a member of its collection
+too, but that film only became a ``franchise'' because it succeeded. A naive collection flag therefore
+leaks future success. We define \emph{sequel} = 1 only if an earlier installment of the same collection
+exists anywhere in TMDB (573 films). The 522 series originators are coded 0.
+
+\subsection{Selection}
+The analysis sample is not a random sample of films. Compared with excluded films from the same period,
+included films have a median of 306 vs.\ 10 TMDB votes, are more often English-language (89\% vs.\ 69\%)
+and U.S.-produced (81\% vs.\ 40\%), and run longer (106 vs.\ 95 minutes). All conclusions are therefore
+about wide-release, mostly Hollywood films with public financials.
+
+\section{Methods}
+\subsection{Transformation}
+Revenue is extremely right-skewed (skewness 4.38). The Box-Cox estimate $\hat\lambda = 0.16$ is close to
+the log transform ($\lambda=0$), and $\log(\text{revenue})$ has skewness $-0.95$
+(Fig.~\ref{fig:dist}). Coefficients on log outcomes are read as percentage effects $e^{\beta}-1$, and the
+coefficient on log budget is an elasticity. Because budget and revenue are in the same year's dollars,
+inflation mostly cancels in the elasticity, and release year is controlled.
+
+\subsection{Hypothesis Tests}
+For budget we report Pearson and Spearman correlations of the logs with 1,000-replicate percentile
+bootstrap intervals \cite{efron1993}. For genre and month we use Kruskal--Wallis tests \cite{kruskal1952}
+(primary genre; 12 months) and, for each genre, a Welch $t$-test of mean log revenue with versus without
+that genre, with Benjamini--Hochberg false-discovery-rate correction across the 17 genres \cite{bh1995}.
+
+\subsection{Multiple Regression}
+We fit
+\begin{equation}
+\log y_i = \alpha + \beta \log b_i + \mathbf{g}_i^\top\boldsymbol\gamma + \mathbf{m}_i^\top\boldsymbol\delta
+ + \mathbf{x}_i^\top\boldsymbol\theta + \varepsilon_i ,
+\end{equation}
+by OLS with HC3 heteroskedasticity-consistent standard errors \cite{mackinnon1985}, where $b_i$ is budget,
+$\mathbf g_i$ genre indicators, $\mathbf m_i$ month dummies and $\mathbf x_i$ the remaining controls.
+Month effects are reported as contrasts against the average month. Blocks are tested jointly with robust
+Wald $\chi^2$ tests.
+
+\subsection{Variance Decomposition}
+Because predictors are correlated (e.g., summer films have larger budgets), sequential $\RR$ gains depend
+on entry order. We use the LMG/Shapley decomposition \cite{lindeman1980, gromping2006}: each block's share
+is its $\RR$ gain averaged over all $6! = 720$ orderings, computed exactly from the $2^6$ subset models.
+The shares sum to the full-model $\RR$. Intervals come from 500 bootstrap resamples.
+
+\subsection{Predictive Evaluation}
+We train on 1980--2010 ($n=3{,}396$) and test on 2011--2016 ($n=1{,}296$), which mimics forecasting
+new releases. We compare a mean-only baseline, OLS with budget only, OLS with all pre-release features,
+ridge and lasso \cite{tibshirani1996} (cross-validated penalties), a random forest \cite{breiman2001},
+and gradient boosting \cite{friedman2001} tuned by 5-fold grid search on the training years. Uncertainty
+in test RMSE and in paired differences from OLS comes from 1,000 bootstrap resamples of test films.
+
+\subsection{Diagnostics and Sensitivity}
+We check residuals against fitted values, normality (Q--Q, Jarque--Bera), heteroskedasticity
+(Breusch--Pagan \cite{breusch1979}), collinearity (VIF), and influence (Cook's distance). We re-estimate
+the key effects (i) with budget and revenue of at least \$1M, (ii) for U.S.-produced English-language films, (iii) after
+dropping influential films (Cook's $D>4/n$), (iv) for 2000--2016 only, and (v) by median (quantile)
+regression, which is robust to the heavy left tail of residuals.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.72\textwidth]{fig1_revenue_distribution.png}
+\caption{Revenue distribution on the raw and log scales ($n=4{,}692$). The median film earns \$34.8M on a
+\$20M budget.}
+\label{fig:dist}
+\end{figure*}
+
+\section{Results}
+\subsection{Budget}
+Log budget and log revenue are strongly associated (Fig.~\ref{fig:budget}): Pearson $r=0.673$
+(95\% CI 0.654--0.691), Spearman $\rho = 0.717$ (0.700--0.733). Alone, budget explains
+$\RR=0.454$, and the simple elasticity is 0.98 (0.94--1.02). That is, on average revenue scales almost
+one-for-one with budget, and the return ratio $\log(\text{revenue}/\text{budget})$ is flat in budget
+(slope $-0.02$, CI $-0.06$ to $0.02$). Bigger films earn more dollars but not a higher multiple of their
+budget. After controls (Table~\ref{tab:coef}), the elasticity is 0.84 (0.79--0.89). Part of the
+raw budget association runs through sequel status, U.S.\ production and runtime, which are correlated with
+budget. A doubling of budget is associated with $2^{0.84}-1\approx79\%$ more revenue, holding the
+other factors fixed. The LOWESS curve in Fig.~\ref{fig:budget} is steeper above \$10M, so the log-linear
+model is a reasonable average rather than an exact description.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{fig2_budget_vs_revenue.png}
+\caption{Budget versus revenue (log--log, hexagonal bins). Orange: OLS fit; dashed: LOWESS; dotted:
+break-even line.}
+\label{fig:budget}
+\end{figure}
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Selected coefficients of the full model (OLS, HC3 95\% CIs). Outcome: log revenue; $n=4{,}692$,
+$\RR = 0.503$.}
+\label{tab:coef}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Predictor & $\hat\beta$ & 95\% CI & \% effect\\
+\midrule
+log budget (elasticity) & 0.838 & [0.787, 0.890] & --- \\
+Sequel & 0.625 & [0.519, 0.731] & +87\% \\
+U.S.\ production & 0.588 & [0.394, 0.782] & +80\% \\
+Runtime (per 10 min) & 0.155 & [0.127, 0.183] & +17\% \\
+English language & $-0.186$ & [$-0.417$, 0.045] & n.s.\\
+\midrule
+Family$^\dagger$ & 0.294 & [0.143, 0.445] & +34\% \\
+Animation$^\dagger$ & 0.282 & [0.083, 0.482] & +33\% \\
+Horror & 0.181 & [0.004, 0.358] & +20\% \\
+Science Fiction & $-0.156$ & [$-0.288$, $-0.023$] & $-14$\% \\
+Drama$^\dagger$ & $-0.403$ & [$-0.515$, $-0.291$] & $-33$\% \\
+\midrule
+July (vs.\ avg.\ month) & 0.309 & [0.175, 0.444] & +36\% \\
+June & 0.165 & [0.028, 0.302] & +18\% \\
+December & 0.150 & [0.028, 0.273] & +16\% \\
+September & $-0.261$ & [$-0.400$, $-0.122$] & $-23$\% \\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\dagger$Significant after Benjamini--Hochberg correction across 17 genres (q$<$0.05).}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig3_genre_effects.png}
+\caption{Left: raw (marginal) genre differences in mean log revenue (open circles) versus conditional
+effects from the full model (filled, HC3 95\% CI). Gray segments show how much each raw gap shrinks after
+controlling for budget and the other factors. Right: raw differences in log(revenue/budget). Conditional on budget, a
+genre's revenue effect and its return-on-budget effect are identical by construction.}
+\label{fig:genre}
+\end{figure*}
+
+\subsection{Genre}
+Genre differences are highly significant marginally (Kruskal--Wallis on primary genre, $H=429.7$,
+$p<10^{-80}$; joint robust Wald test in the full model, $\chi^2_{17}=154.2$, $p<10^{-23}$), but
+Fig.~\ref{fig:genre} shows that most of the raw gaps are budget differences in disguise. Adventure films
+out-earn other films by 1.38 log points ($\approx4\times$) unconditionally but by only 0.06 (n.s.) after
+controls. Fantasy (1.05$\to-0.03$), Action ($0.77\to-0.05$) and Science Fiction ($0.61\to-0.16$) follow
+the same pattern. The direction even reverses for Horror ($-0.52\to+0.18$) and Documentary
+($-2.0\to+0.17$, n.s.): these genres earn less because they are cheap, not because audiences avoid them.
+Three conditional effects survive FDR correction: Family (+34\%) and Animation (+33\%) earn more than
+their budgets predict, and Drama ($-33$\%) earns less. In raw return-per-dollar terms (right panel), Family,
+Animation, Horror and Adventure have the highest multiples, and Drama, History and War the lowest.
+
+\subsection{Release Timing}
+Release month is strongly associated with revenue marginally (Kruskal--Wallis $H=268.9$,
+$p<10^{-50}$). June, July and December films earn about 0.55--0.62 log points more than the average
+month, and January and September films 0.62--0.78 less (Fig.~\ref{fig:month}). But studios put their
+biggest films in those windows: the median budget is \$30M for June and December releases versus \$15M in
+September and \$12.6M in January. After conditioning, the spread between the best and worst month falls
+from 1.40 to 0.57 log points. Only July (+36\%), June (+18\%) and December (+16\%) remain above
+average, and September ($-23$\%) remains below. The month block is still jointly significant
+($\chi^2_{11}=43.3$, $p<10^{-5}$), but its effect is modest. In the 2000--2016 subsample, the
+conditional summer premium falls from 0.24 to 0.11 while the holiday premium is stable at 0.20
+(Table~\ref{tab:sens}). This is consistent with a year-round blockbuster calendar, but the
+subsample estimate is noisy.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig4_release_month_effects.png}
+\caption{Release-month effects as deviations from the average month: raw (open) and conditional on
+budget, genre and controls (filled, HC3 95\% CI). Shaded: summer and holiday windows.}
+\label{fig:month}
+\end{figure*}
+
+\subsection{How Much Does Each Factor Explain?}
+Table~\ref{tab:lmg} and Fig.~\ref{fig:lmg} answer Q2. Pre-release characteristics explain about half of
+the variance in log revenue ($\RR=0.503$). Budget alone accounts for 0.310 (62\% of the explained variance;
+bootstrap CI 0.289--0.327), genre for 0.065 (13\%), release month for 0.021 (4\%), sequel status
+for 0.025 (5\%), and runtime, language and country together for 0.080 (16\%); the era trend is negligible
+(1\%). The ``alone'' and ``unique'' columns show the overlap. Genre explains 0.128 by itself but only
+0.016 once everything else is in the model, and the corresponding numbers for month are 0.047 and 0.005.
+Budget keeps a large unique share (0.183). For the return ratio log(revenue/budget), the same predictors
+explain only $\RR = 0.09$, so the multiple a film earns on its budget is mostly unexplained by observable
+pre-release characteristics.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Shapley/LMG decomposition of $\RR$ (log revenue). ``Alone'': $\RR$ of the block by itself;
+``Unique'': $\RR$ lost when the block is dropped from the full model.}
+\label{tab:lmg}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrcrrr@{}}
+\toprule
+Block & Shapley & 95\% CI & Share & Alone & Unique\\
+\midrule
+Budget & 0.310 & [0.289, 0.327] & 62\% & 0.454 & 0.183\\
+Genre & 0.065 & [0.061, 0.076] & 13\% & 0.128 & 0.016\\
+Release month & 0.021 & [0.016, 0.029] & 4\% & 0.047 & 0.005\\
+Release year & 0.003 & [0.002, 0.005] & 1\% & 0.002 & 0.001\\
+Sequel & 0.025 & [0.019, 0.030] & 5\% & 0.051 & 0.008\\
+Runtime/lang./U.S. & 0.080 & [0.070, 0.091] & 16\% & 0.148 & 0.018\\
+\midrule
+Total & 0.503 & & 100\% & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig5_variance_decomposition.png}
+\caption{Shapley/LMG $\RR$ shares with 95\% bootstrap intervals (500 resamples).}
+\label{fig:lmg}
+\end{figure}
+
+\subsection{Held-Out Prediction}
+Table~\ref{tab:pred} and Fig.~\ref{fig:pred} answer Q3. On 2011--2016 releases, budget alone already
+reduces test RMSE from 2.36 (mean only) to 1.70 log units. Adding the other pre-release features reduces it to
+1.65 (test $\RR = 0.51$). Ridge, lasso, random forest and tuned gradient boosting all land between 1.63
+and 1.65. Gradient boosting's paired difference from OLS is $-0.019$ (95\% CI $-0.043$ to $+0.007$), so
+it is not significant. Lasso's gain is statistically detectable but practically negligible ($<1\%$). A
+typical error of 1.65 log units is a factor of about $e^{1.65}\approx5$; the median absolute percentage
+error in dollars is 64\%, and only 43\% of predictions fall within a factor of two of actual revenue.
+Box office remains highly uncertain before release.
+
+\emph{Leakage.} Adding post-release TMDB vote counts, popularity and ratings raises test $\RR$ from 0.51
+to 0.59 (OLS) and from 0.52 to 0.61 (boosting). These variables partly \emph{result} from box office
+success, so they inflate apparent accuracy without being available at decision time \cite{kaufman2012}.
+The naive collection flag has the same problem: it raises in-sample $\RR$ from 0.503 to 0.528, and series
+originators show a larger conditional ``effect'' ($+1.14$) than true sequels ($+0.86$) when both enter
+the model. A first film is only labeled part of a franchise after it has succeeded.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Held-out performance, train 1980--2010, test 2011--2016 ($n_{test}=1{,}296$). RMSE/MAE in log
+units; MdAPE = median absolute \% error in dollars.}
+\label{tab:pred}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & RMSE & 95\% CI & MAE & $\RR$ & MdAPE\\
+\midrule
+Mean only & 2.356 & [2.25, 2.46] & 1.85 & 0.00 & 88\%\\
+OLS, budget only & 1.697 & [1.59, 1.80] & 1.22 & 0.48 & 67\%\\
+OLS, all features & 1.652 & [1.55, 1.75] & 1.17 & 0.51 & 64\%\\
+Ridge (CV) & 1.651 & [1.55, 1.75] & 1.17 & 0.51 & 64\%\\
+Lasso (CV) & 1.640 & [1.54, 1.74] & 1.16 & 0.52 & 64\%\\
+Random forest & 1.642 & [1.55, 1.74] & 1.18 & 0.51 & 66\%\\
+Gradient boosting & 1.633 & [1.53, 1.73] & 1.17 & 0.52 & 65\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.80\textwidth]{fig6_model_comparison.png}
+\caption{Left: test RMSE with 95\% bootstrap intervals; the dotted line is the mean-only baseline. Right:
+test $\RR$ with pre-release features only versus with post-release audience metrics (leakage).}
+\label{fig:pred}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.80\textwidth]{fig7_regression_diagnostics.png}
+\caption{Diagnostics of the full OLS model: residuals versus fitted values with LOWESS, normal Q--Q plot,
+and residual histogram.}
+\label{fig:diag}
+\end{figure*}
+
+\subsection{Assumption Checks and Robustness}
+Fig.~\ref{fig:diag} shows that the residuals are left-skewed (skewness $-1.01$, excess kurtosis 2.9).
+8.5\% of films earn less than $e^{-2}\approx14\%$ of their predicted revenue. These are mostly limited
+releases and flops such as \emph{Naqoyqatsi} (\$3M budget, \$13K revenue). On the other side are
+micro-budget breakouts such as \emph{Paranormal Activity} and \emph{The Blair Witch Project}, which are
+among the most influential points. Breusch--Pagan rejects homoskedasticity ($p<10^{-48}$), which is why all
+intervals use HC3. Collinearity is low (max VIF 2.67). Table~\ref{tab:sens} shows that the substantive
+conclusions are stable across all five sensitivity analyses. The elasticity stays between 0.75 and 0.88,
+the Drama penalty, Animation premium and sequel premium keep their signs and significance, and the Horror
+premium becomes \emph{larger} and clearly significant once outliers are removed or a median regression is
+used.
+
+\begin{table*}[t]
+\centering\footnotesize
+\caption{Sensitivity of key conditional effects (log-revenue coefficients; HC3 95\% CIs in brackets).
+Summer = May--Jul, Holiday = Nov--Dec, both relative to the other months.}
+\label{tab:sens}
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}lrcccccc@{}}
+\toprule
+Specification & $n$ & Budget elasticity & Sequel & Drama & Animation & Horror & Summer / Holiday\\
+\midrule
+Main specification & 4,692 & 0.84 [0.79, 0.89] & 0.63 [0.52, 0.73] & $-0.40$ [$-0.51$, $-0.29$] & 0.28 [0.08, 0.48] & 0.18 [0.00, 0.36] & 0.24 / 0.20\\
+Budget \& revenue $\geq$ \$1M & 4,189 & 0.75 [0.71, 0.79] & 0.54 [0.46, 0.63] & $-0.25$ [$-0.34$, $-0.17$] & 0.19 [0.02, 0.37] & 0.23 [0.09, 0.36] & 0.30 / 0.20\\
+U.S.-produced, English & 3,791 & 0.88 [0.81, 0.95] & 0.58 [0.46, 0.69] & $-0.40$ [$-0.52$, $-0.27$] & 0.26 [0.04, 0.47] & 0.24 [0.05, 0.42] & 0.32 / 0.20\\
+Drop Cook's $D>4/n$ & 4,431 & 0.85 [0.81, 0.88] & 0.57 [0.49, 0.65] & $-0.33$ [$-0.42$, $-0.25$] & 0.32 [0.16, 0.47] & 0.25 [0.12, 0.38] & 0.27 / 0.21\\
+Released 2000--2016 & 3,260 & 0.88 [0.82, 0.94] & 0.65 [0.52, 0.77] & $-0.45$ [$-0.59$, $-0.31$] & 0.37 [0.15, 0.58] & 0.25 [0.01, 0.48] & 0.11 / 0.21\\
+Median regression & 4,692 & 0.85 [0.81, 0.88] & 0.49 [0.37, 0.61] & $-0.34$ [$-0.44$, $-0.25$] & 0.34 [0.13, 0.55] & 0.27 [0.13, 0.42] & ---\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Audit of the Earlier Project's Data}
+Our earlier prediction project reported a test $\RR$ of 0.83--0.85 with revenue errors of
+``\$9.7M''. To understand the gap with the $\RR\approx0.5$ found here, we matched its data file
+(17,034 films) to the TMDB snapshot by TMDB id (10,028 matches). Table~\ref{tab:audit} and
+Fig.~\ref{fig:audit} summarize the findings.
+
+\textbf{(1) Revenue above \$50M was divided by ten.} Among 2,212 matched films with true revenue above
+\$50M, only one keeps its true value, and 96.9\% are within a factor $10^{\pm0.2}$ of exactly one-tenth (the rest differ because TMDB updated its figures between snapshots). No film below
+\$50M is affected. \emph{Avatar} appears with \$292M instead of \$2.92B, and \emph{Star Wars: The Force
+Awakens} with \$207M instead of \$2.07B. The encoded file used for modeling inherits the error (e.g.,
+\emph{Avatar}: budget \$347M, revenue \$427M after inflation adjustment). Budgets are correct in 94\% of
+matches.
+\textbf{(2) Imputed targets.} 2,730 films (16\%) have no reported revenue in TMDB but carry a revenue
+value in the prior file, so the model partly learned to reproduce an imputation.
+\textbf{(3) Synthetic features.} 7.6\% of ``trailer views'' are negative, and all 67 pre-1930 silent films in
+the encoded file have non-zero trailer metrics. Trailer likes were the top-ranked feature of the earlier
+XGBoost model.
+
+The consequences for inference are large. On the 5,532 matched films with valid budgets, the simple
+budget elasticity is 0.47 ($\RR=0.26$) with the prior revenue column but 0.87 ($\RR=0.42$) with TMDB
+revenue. The scaling compresses exactly the blockbusters that drive the budget--revenue relationship.
+The earlier ``\$9.7M'' error is in compressed units, and its $\RR$ was computed on a target that is partly
+imputed and is predicted by synthetic features, so it is not comparable to the estimates here.
+
+\begin{table}[t]
+\centering\footnotesize
+\caption{Revenue status of the prior project's file vs.\ TMDB (by id)}
+\label{tab:audit}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Status & Films & Share\\
+\midrule
+Matches TMDB & 4,435 & 26.0\%\\
+Exactly $10\times$ too small & 2,009 & 11.8\%\\
+Imputed (TMDB revenue unknown) & 2,730 & 16.0\%\\
+Other mismatch & 854 & 5.0\%\\
+Not in 2017 snapshot (mostly post-2017) & 7,006 & 41.1\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{fig8_prior_data_audit.png}
+\caption{Revenue in the prior project's file versus the TMDB snapshot. Every film above \$50M (vertical
+line) falls on the ``revenue/10'' diagonal.}
+\label{fig:audit}
+\end{figure}
+
+\section{Discussion}
+\subsection{Interpretation and Confounding}
+Every estimate here is an observational association, not a causal effect. Budget is not randomly
+assigned: studios spend more on projects they already expect to succeed (stars, intellectual property,
+marketing), so the elasticity combines the effect of spending with studio foresight. The main contribution of
+the conditional analysis is negative. Raw genre and seasonality gaps that are often presented as
+``what sells'' are largely explained by budget allocation. What remains after adjustment
+(Family/Animation premiums, a Drama penalty, a July peak and a September trough, a sequel premium) is
+smaller, but it is robust across specifications. Omitted variables that we cannot observe, such as
+marketing spend, screen counts, star power, critics' reviews, and competition on the release weekend,
+probably explain part of the remaining variance and may also bias the coefficients.
+
+\subsection{Uncertainty}
+We report HC3 intervals for coefficients, bootstrap intervals for correlations, variance shares and test
+error, and FDR-adjusted $p$-values across genres. Only three of 17 genre effects survive multiplicity
+correction, and the Horror premium is borderline in the main specification. The test-error intervals of
+all non-trivial models overlap heavily.
+
+\subsection{Limitations}
+(i) TMDB financial fields are crowd-sourced and noisy, and the residual left tail suggests that some
+revenues are partial or domestic-only. (ii) Only 16\% of eligible films report both budget and revenue,
+and this subset over-represents visible U.S.\ releases. (iii) Revenue is worldwide gross, not profit; it
+excludes marketing costs and the exhibitor's share. (iv) Genre labels are multi-label and coarse, and the
+sequel definition depends on TMDB's collection metadata. (v) The snapshot ends in 2017, before streaming
+and the pandemic changed theatrical windows.
+
+\section{Conclusion}
+Answering the project questions: \textbf{(Q1)} Budget, sequel status, U.S.\ production and runtime have
+the strongest associations with revenue. Conditional on them, Family and Animation films earn about a
+third more and Dramas a third less, and July releases earn roughly a third more than the average month while
+September releases earn a quarter less. \textbf{(Q2)} Of the roughly 50\% of variance that pre-release
+characteristics explain, budget accounts for about 62\%, genre 13\% and release month 4\%. Most raw
+genre and seasonal gaps are budget differences. \textbf{(Q3)} Regularized and nonlinear models do not
+meaningfully beat the linear baseline on future releases, and higher reported accuracy usually comes from
+post-release information or data errors. The audit of our earlier dataset shows why careful data
+validation has to come before modeling.
+
+\emph{Reproducibility.} All numbers in this paper are produced by \texttt{run\_analysis.py} and
+\texttt{audit\_prior\_data.py} (seed 42) and written to \texttt{results/}.
+
+\footnotesize
+\begin{thebibliography}{99}
+\bibitem{devany1999} A. De Vany and W. D. Walls, ``Uncertainty in the movie industry: Does star power
+reduce the terror of the box office?'' \emph{J. Cultural Economics}, vol.~23, no.~4, pp.~285--318, 1999.
+\bibitem{ravid1999} S. A. Ravid, ``Information, blockbusters, and stars: A study of the film industry,''
+\emph{J. Business}, vol.~72, no.~4, pp.~463--492, 1999.
+\bibitem{eliashberg2006} J. Eliashberg, A. Elberse, and M. A. A. M. Leenders, ``The motion picture
+industry: Critical issues in practice, current research, and new research directions,''
+\emph{Marketing Science}, vol.~25, no.~6, pp.~638--661, 2006.
+\bibitem{banik2017} R. Banik, ``The Movies Dataset: Metadata on over 45,000 movies,'' Kaggle, 2017
+(derived from TMDB and GroupLens).
+\bibitem{efron1993} B. Efron and R. J. Tibshirani, \emph{An Introduction to the Bootstrap}. New York:
+Chapman \& Hall, 1993.
+\bibitem{kruskal1952} W. H. Kruskal and W. A. Wallis, ``Use of ranks in one-criterion variance
+analysis,'' \emph{J. Amer. Statist. Assoc.}, vol.~47, no.~260, pp.~583--621, 1952.
+\bibitem{bh1995} Y. Benjamini and Y. Hochberg, ``Controlling the false discovery rate: A practical and
+powerful approach to multiple testing,'' \emph{J. Roy. Statist. Soc. B}, vol.~57, no.~1, pp.~289--300, 1995.
+\bibitem{mackinnon1985} J. G. MacKinnon and H. White, ``Some heteroskedasticity-consistent covariance
+matrix estimators with improved finite sample properties,'' \emph{J. Econometrics}, vol.~29, no.~3,
+pp.~305--325, 1985.
+\bibitem{lindeman1980} R. H. Lindeman, P. F. Merenda, and R. Z. Gold, \emph{Introduction to Bivariate
+and Multivariate Analysis}. Glenview, IL: Scott, Foresman, 1980.
+\bibitem{gromping2006} U. Gr\"omping, ``Relative importance for linear regression in R: The package
+relaimpo,'' \emph{J. Statistical Software}, vol.~17, no.~1, pp.~1--27, 2006.
+\bibitem{tibshirani1996} R. Tibshirani, ``Regression shrinkage and selection via the lasso,''
+\emph{J. Roy. Statist. Soc. B}, vol.~58, no.~1, pp.~267--288, 1996.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \emph{Machine Learning}, vol.~45, no.~1,
+pp.~5--32, 2001.
+\bibitem{friedman2001} J. H. Friedman, ``Greedy function approximation: A gradient boosting machine,''
+\emph{Ann. Statist.}, vol.~29, no.~5, pp.~1189--1232, 2001.
+\bibitem{breusch1979} T. S. Breusch and A. R. Pagan, ``A simple test for heteroscedasticity and random
+coefficient variation,'' \emph{Econometrica}, vol.~47, no.~5, pp.~1287--1294, 1979.
+\bibitem{kaufman2012} S. Kaufman, S. Rosset, C. Perlich, and O. Stitelman, ``Leakage in data mining:
+Formulation, detection, and avoidance,'' \emph{ACM Trans. Knowl. Discov. Data}, vol.~6, no.~4,
+art.~15, 2012.
+\end{thebibliography}
+\end{document}
