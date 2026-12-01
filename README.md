@@ -65,7 +65,7 @@ All tables go to `results/`, all figures to `figures/`, and every number in the 
 ```
 Final-Movie-Revenue-Prediction/
 ├── README.md                     # This file
-├── Paper.pdf                     # Final report (IEEE-style, 7 pages)
+├── Paper.pdf                     # Final report (IEEE conference format, 6 pages)
 ├── paper/main.tex                # LaTeX source of the paper
 ├── run_analysis.py               # Main reproducible pipeline (9 stages)
 ├── audit_prior_data.py           # Audit of the earlier project's dataset
