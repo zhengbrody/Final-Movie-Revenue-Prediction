@@ -1,0 +1,6 @@
+status,n_movies,share_of_prior_file
+Not in 2017 TMDB snapshot,7006,0.4112950569449337
+Matches TMDB,4435,0.26036162968181287
+Imputed (TMDB revenue unknown),2730,0.16026769989432899
+Exactly 10x too small,2009,0.11794058940941646
+Other mismatch,854,0.050135024069508045

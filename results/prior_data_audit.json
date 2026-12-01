@@ -1,0 +1,91 @@
+{
+  "n_prior_rows": 17034,
+  "n_matched": 10028,
+  "status_counts": [
+    {
+      "status": "Not in 2017 TMDB snapshot",
+      "n_movies": 7006,
+      "share_of_prior_file": 0.4112950569449337
+    },
+    {
+      "status": "Matches TMDB",
+      "n_movies": 4435,
+      "share_of_prior_file": 0.26036162968181287
+    },
+    {
+      "status": "Imputed (TMDB revenue unknown)",
+      "n_movies": 2730,
+      "share_of_prior_file": 0.16026769989432899
+    },
+    {
+      "status": "Exactly 10x too small",
+      "n_movies": 2009,
+      "share_of_prior_file": 0.11794058940941646
+    },
+    {
+      "status": "Other mismatch",
+      "n_movies": 854,
+      "share_of_prior_file": 0.050135024069508045
+    }
+  ],
+  "share_scaled_among_true_rev_gt_50M": 0.9077757685352622,
+  "n_true_rev_gt_50M": 2212,
+  "share_near_10x_among_true_rev_gt_50M": 0.9688065099457505,
+  "share_unchanged_among_true_rev_gt_50M": 0.0004520795660036166,
+  "encoded_file_examples": [
+    {
+      "name": "Avatar",
+      "budget": 346533666.0,
+      "revenue": 427005107.0
+    },
+    {
+      "name": "Inception",
+      "budget": 230171332.0,
+      "revenue": 118758735.0
+    },
+    {
+      "name": "Avengers: Endgame",
+      "budget": 436809021.0,
+      "revenue": 343488835.0
+    }
+  ],
+  "max_unscaled_true_revenue": 50000000.0,
+  "min_scaled_true_revenue": 11000000.0,
+  "budget_match_share": 0.9448498218225013,
+  "trailer_views_negative_share": 0.07555477280732652,
+  "trailer_likes_negative_share": 0.0007631795233063285,
+  "encoded_pre1930_n": 67,
+  "encoded_pre1930_nonzero_trailer_share": 1.0,
+  "elasticity_prior_revenue": 0.4697754969576191,
+  "r2_prior_revenue": 0.25655140529757614,
+  "elasticity_tmdb_revenue": 0.8748953439530824,
+  "r2_tmdb_revenue": 0.41993501415293777,
+  "n_elasticity_check": 5532,
+  "examples": [
+    {
+      "title": "Star Wars: The Force Awakens",
+      "revenue": 206822362.4,
+      "revenue_tmdb": 2068223624.0
+    },
+    {
+      "title": "The Avengers",
+      "revenue": 151881551.5,
+      "revenue_tmdb": 1519557910.0
+    },
+    {
+      "title": "Furious 7",
+      "revenue": 151534139.9,
+      "revenue_tmdb": 1506249360.0
+    },
+    {
+      "title": "Avengers: Age of Ultron",
+      "revenue": 140540369.4,
+      "revenue_tmdb": 1405403694.0
+    },
+    {
+      "title": "Harry Potter and the Deathly Hallows: Part 2",
+      "revenue": 134151121.9,
+      "revenue_tmdb": 1342000000.0
+    }
+  ]
+}
