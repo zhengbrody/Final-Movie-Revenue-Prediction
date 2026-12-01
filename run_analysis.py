@@ -218,14 +218,14 @@ def block_columns(d, gcols):
 # [3/9] EDA figures
 # --------------------------------------------------------------------------
 def fig_distributions(d):
-    fig, ax = plt.subplots(1, 2, figsize=(7.2, 2.6))
+    fig, ax = plt.subplots(1, 2, figsize=(4.6, 2.1))
     ax[0].hist(d["revenue"] / 1e6, bins=80, color=C["blue"], edgecolor="white", linewidth=0.3)
-    ax[0].set_xlabel("Worldwide revenue (US$ millions)")
+    ax[0].set_xlabel("Revenue (US$ millions)")
     ax[0].set_ylabel("Number of movies")
-    ax[0].set_title(f"Raw scale (skewness = {stats.skew(d['revenue']):.1f})")
+    ax[0].set_title(f"Raw (skew {stats.skew(d['revenue']):.1f})")
     ax[1].hist(d["log_revenue"], bins=60, color=C["blue"], edgecolor="white", linewidth=0.3)
     ax[1].set_xlabel("log(revenue)")
-    ax[1].set_title(f"Log scale (skewness = {stats.skew(d['log_revenue']):.2f})")
+    ax[1].set_title(f"Log (skew {stats.skew(d['log_revenue']):.2f})")
     for a in ax:
         a.grid(axis="x", visible=False)
     fig.tight_layout()
