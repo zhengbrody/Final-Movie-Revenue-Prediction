@@ -642,20 +642,19 @@ def fig_genres(gt):
 
 def fig_months(mt):
     x = np.arange(12)
-    fig, ax = plt.subplots(figsize=(7.2, 2.6))
-    ax.errorbar(x - 0.15, mt["marginal_dev"],
+    fig, ax = plt.subplots(figsize=(3.6, 2.5))
+    ax.errorbar(x - 0.17, mt["marginal_dev"],
                 yerr=[mt["marginal_dev"] - mt["marginal_lo"], mt["marginal_hi"] - mt["marginal_dev"]],
-                fmt="o", color=C["ink2"], mfc="white", ms=5, capsize=2, lw=1.2, label="Marginal")
-    ax.errorbar(x + 0.15, mt["cond_dev"], yerr=[mt["cond_dev"] - mt["cond_lo"], mt["cond_hi"] - mt["cond_dev"]],
-                fmt="o", color=C["blue"], ms=5, capsize=2, lw=1.2, label="Conditional on budget, genre & controls")
+                fmt="o", color=C["ink2"], mfc="white", ms=4, capsize=1.5, lw=1, label="Raw")
+    ax.errorbar(x + 0.17, mt["cond_dev"], yerr=[mt["cond_dev"] - mt["cond_lo"], mt["cond_hi"] - mt["cond_dev"]],
+                fmt="o", color=C["blue"], ms=4, capsize=1.5, lw=1, label="Adjusted")
     ax.axhline(0, color=C["ink2"], lw=1)
     for lo, hi in [(3.5, 6.5), (9.5, 11.5)]:
         ax.axvspan(lo, hi, color=C["yellow"], alpha=0.12, lw=0)
-    ax.text(5, ax.get_ylim()[1] * 0.92, "summer", ha="center", color=C["ink2"], fontsize=7)
-    ax.text(10.5, ax.get_ylim()[1] * 0.92, "holiday", ha="center", color=C["ink2"], fontsize=7)
-    ax.set_xticks(x, MONTHS)
-    ax.set_ylabel("Deviation from average month\nlog(revenue)")
-    ax.legend(fontsize=7, loc="lower left", ncol=2)
+    ax.set_xticks(x, [m[0] for m in MONTHS])
+    ax.set_ylabel("Deviation from average month,\nlog(revenue)", fontsize=8)
+    ax.set_ylim(-1.15, 1.0)
+    ax.legend(fontsize=7, loc="lower right", ncol=2)
     ax.grid(axis="x", visible=False)
     fig.tight_layout()
     fig.savefig(FIGURES / "fig4_release_month_effects.png")

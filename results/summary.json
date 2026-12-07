@@ -358,13 +358,13 @@
         "test_rmse_log": 1.6418341891815973,
         "test_mae_log": 1.184023388282099,
         "test_r2_log": 0.5144192335091912,
-        "test_median_ape_dollars": 0.6578616076545434,
+        "test_median_ape_dollars": 0.6578616076545425,
         "test_within_2x": 0.42746913580246915,
         "cv5_rmse_log_all_years": 1.4786452988628311,
         "rmse_ci_lo": 1.545675153848678,
-        "rmse_ci_hi": 1.7350772715216611,
+        "rmse_ci_hi": 1.735077271521661,
         "diff_vs_ols_lo": -0.04391846425628076,
-        "diff_vs_ols_hi": 0.02313846229640244,
+        "diff_vs_ols_hi": 0.023138462296402432,
         "gbm_best_params": ""
       },
       {
