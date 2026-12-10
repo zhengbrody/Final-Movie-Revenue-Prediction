@@ -44,9 +44,9 @@ import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from scipy import stats
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
-from sklearn.linear_model import LassoCV, LinearRegression, RidgeCV
+from sklearn.linear_model import Lasso, LassoCV, LinearRegression, Ridge, RidgeCV
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import GridSearchCV, KFold, cross_val_score
+from sklearn.model_selection import GridSearchCV, cross_val_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from statsmodels.nonparametric.smoothers_lowess import lowess
@@ -67,7 +67,8 @@ FIGURES = ROOT / "figures"
 SEED = 42
 
 YEAR_MIN, YEAR_MAX = 1980, 2016      # 2017 revenue is incomplete in the snapshot
-MIN_DOLLARS = 10_000                 # values below this are TMDB unit errors (e.g. budget = 8)
+MIN_DOLLARS = 10_000                 # quality-control threshold (some smaller values look like unit
+                                     # errors, e.g. budget = 8); varied in threshold_sensitivity()
 RUNTIME_MIN, RUNTIME_MAX = 40, 240   # feature films only
 MIN_GENRE_N = 50                     # genres with fewer films are not modelled separately
 TRAIN_LAST_YEAR = 2010               # time split: train 1980-2010, test 2011-2016
@@ -115,7 +116,7 @@ def parse_names(s, key="name"):
 # --------------------------------------------------------------------------
 # [1/9] Load & filter
 # --------------------------------------------------------------------------
-def load_and_filter(path: Path = RAW):
+def load_and_filter(path: Path = RAW, min_dollars: float = MIN_DOLLARS):
     raw = pd.read_csv(path, low_memory=False)
     flow = [("Raw TMDB records", len(raw))]
 
@@ -148,8 +149,8 @@ def load_and_filter(path: Path = RAW):
     df = df[(df["budget"] > 0) & (df["revenue"] > 0)]
     flow.append(("Budget and revenue reported (> 0)", len(df)))
 
-    df = df[(df["budget"] >= MIN_DOLLARS) & (df["revenue"] >= MIN_DOLLARS)]
-    flow.append((f"Budget and revenue >= ${MIN_DOLLARS:,} (unit errors removed)", len(df)))
+    df = df[(df["budget"] >= min_dollars) & (df["revenue"] >= min_dollars)]
+    flow.append((f"Budget and revenue >= ${min_dollars:,.0f} (quality-control threshold)", len(df)))
 
     df["genre_list"] = df["genres"].apply(parse_names)
     df = df[df["genre_list"].str.len() > 0]
@@ -493,24 +494,33 @@ def variance_decomposition(d, blocks, n_boot, rng, outcome="log_revenue"):
 # --------------------------------------------------------------------------
 # [7/9] Predictive comparison
 # --------------------------------------------------------------------------
+def forward_year_splits(years, blocks=((2001, 2002), (2003, 2004), (2005, 2006), (2007, 2008), (2009, 2010))):
+    """Expanding-window validation inside the training years: train on all films released
+    before a block of years, validate on that block. Returns positional index pairs."""
+    return [(np.where(years < lo)[0], np.where((years >= lo) & (years <= hi))[0]) for lo, hi in blocks]
+
+
 def predictive_comparison(d, blocks, n_boot, rng):
     cols = [c for b in blocks.values() for c in b]
     tr = d[d["year"] <= TRAIN_LAST_YEAR]
     te = d[d["year"] > TRAIN_LAST_YEAR]
     ytr, yte = tr["log_revenue"].values, te["log_revenue"].values
 
-    kf = KFold(5, shuffle=True, random_state=SEED)
+    # Every tuning and validation step below uses the training years only. Validation is
+    # forward-chaining by release year: each block of years is predicted from earlier years.
+    tr = tr.reset_index(drop=True)
+    splits = forward_year_splits(tr["year"].values)
     gbm = GridSearchCV(
         HistGradientBoostingRegressor(random_state=SEED),
         {"learning_rate": [0.03, 0.1], "max_depth": [3, None], "max_iter": [200, 400],
          "min_samples_leaf": [20, 50]},
-        cv=kf, scoring="neg_root_mean_squared_error", n_jobs=-1)
+        cv=splits, scoring="neg_root_mean_squared_error", n_jobs=-1)
     models = {
         "Mean only": None,
         "OLS: budget only": ("budget", LinearRegression()),
         "OLS: all pre-release features": ("all", LinearRegression()),
-        "Ridge (CV)": ("all", make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-3, 3, 30)))),
-        "Lasso (CV)": ("all", make_pipeline(StandardScaler(), LassoCV(cv=kf, random_state=SEED))),
+        "Ridge (CV)": ("all", make_pipeline(StandardScaler(), RidgeCV(alphas=np.logspace(-3, 3, 30), cv=splits))),
+        "Lasso (CV)": ("all", make_pipeline(StandardScaler(), LassoCV(cv=splits, random_state=SEED))),
         "Random forest": ("all", RandomForestRegressor(n_estimators=400, min_samples_leaf=5,
                                                         n_jobs=-1, random_state=SEED)),
         "Gradient boosting (tuned)": ("all", gbm),
@@ -525,8 +535,16 @@ def predictive_comparison(d, blocks, n_boot, rng):
             fs, m = spec
             m.fit(tr[feats[fs]].values, ytr)
             p = m.predict(te[feats[fs]].values)
-            cv = -cross_val_score(m if name != "Gradient boosting (tuned)" else m.best_estimator_,
-                                  d[feats[fs]].values, d["log_revenue"].values, cv=kf,
+            # validation error of the tuned model (hyper-parameters fixed at their training-CV choice)
+            if name == "Gradient boosting (tuned)":
+                est = m.best_estimator_
+            elif name == "Ridge (CV)":
+                est = make_pipeline(StandardScaler(), Ridge(alpha=m[-1].alpha_))
+            elif name == "Lasso (CV)":
+                est = make_pipeline(StandardScaler(), Lasso(alpha=m[-1].alpha_))
+            else:
+                est = m
+            cv = -cross_val_score(est, tr[feats[fs]].values, ytr, cv=splits,
                                   scoring="neg_root_mean_squared_error").mean()
         preds[name] = p
         ape = np.abs(np.exp(p) - np.exp(yte)) / np.exp(yte)
@@ -535,7 +553,7 @@ def predictive_comparison(d, blocks, n_boot, rng):
                      "test_r2_log": r2_score(yte, p),
                      "test_median_ape_dollars": np.median(ape),
                      "test_within_2x": float(np.mean(np.abs(p - yte) < np.log(2))),
-                     "cv5_rmse_log_all_years": cv})
+                     "cv_forward_rmse_log_train": cv})
     tab = pd.DataFrame(rows)
 
     # bootstrap CIs on test RMSE and paired differences vs OLS
@@ -724,6 +742,24 @@ def sensitivity(d, blocks, cooks, gcols):
     return pd.DataFrame(rows)
 
 
+def threshold_sensitivity(thresholds=(1, 1_000, 10_000, 100_000, 1_000_000)):
+    """Re-run the main regression with different minimum budget/revenue thresholds."""
+    rows = []
+    for t in thresholds:
+        df_t, _, _ = load_and_filter(min_dollars=t)
+        d_t, g_t = build_features(df_t)
+        b_t = block_columns(d_t, g_t)
+        res, _ = fit_full(d_t, b_t)
+        row = {"min_budget_and_revenue": t, "n": len(d_t), "r2": res.rsquared}
+        for k, lab in [("budget_c", "Budget elasticity"), ("sequel", "Sequel"),
+                       (g_t.get("Family"), "Family"), (g_t.get("Animation"), "Animation"),
+                       (g_t.get("Drama"), "Drama"), (g_t.get("Horror"), "Horror")]:
+            row[lab] = res.params[k]
+            row[lab + " CI"] = "[{:.2f}, {:.2f}]".format(*res.conf_int().loc[k])
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
 def selection_check(d, universe):
     u = universe.copy()
     u["in_sample"] = u["id"].isin(d["id"])
@@ -838,6 +874,8 @@ def main(n_boot: int = 1000):
     banner("[8/9] Sensitivity analyses and sample-selection check...")
     sens = sensitivity(d, blocks, cooks, gcols)
     sens.to_csv(RESULTS / "sensitivity_analyses.csv", index=False)
+    thr = threshold_sensitivity()
+    thr.to_csv(RESULTS / "threshold_sensitivity.csv", index=False)
     sel = selection_check(d, universe)
     sel.to_csv(RESULTS / "selection_check.csv", index=False)
     print(sens[["specification", "n", "Budget elasticity", "Horror", "Summer (May-Jul)"]]
@@ -867,6 +905,7 @@ def main(n_boot: int = 1000):
                                    "roi_full_r2": full_r2_roi, "roi_table": lmg_roi.to_dict("records")},
         "prediction": {"split": split, "table": pred.to_dict("records"), "leakage": leak.to_dict("records")},
         "sensitivity": sens.to_dict("records"),
+        "threshold_sensitivity": thr.to_dict("records"),
         "selection": sel.to_dict("records"),
     }
     with open(RESULTS / "summary.json", "w") as f:

@@ -24,6 +24,8 @@ $100-500M                     0.927         0.000           0.073
 [3/4] Trailer views < 0: 7.6% of rows; trailer likes < 0: 0.1%
       Encoded file: 67 pre-1930 films, 100% of them have non-zero 'trailer views'
 
+      IMDb check: 413 films with US domestic gross > $50M; prior 'worldwide' revenue is below the domestic gross for 100.0% of them (TMDB: 3.6%)
+
 [4/4] On 5,532 matched films: budget elasticity using prior revenue = 0.470 (R^2 0.257); using TMDB revenue = 0.875 (R^2 0.420)
 
 Saved results/prior_data_audit*.csv|json and figures/fig8_prior_data_audit.png

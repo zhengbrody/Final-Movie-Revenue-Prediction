@@ -5,14 +5,18 @@ Data-quality audit of the earlier movie-revenue project's dataset
 
 The earlier prediction project (see prior_work/) trained models on
 prior_work/data/movies.csv and prior_work/data/movie_data_encoded.csv.
-This script cross-checks those files against the public TMDB snapshot in
-data/raw/movies_metadata.csv, matching on the TMDB movie id.
+This script cross-checks prior_work/data/movies.csv against two other sources:
+  (a) the public TMDB snapshot in data/raw/movies_metadata.csv, matched on TMDB id;
+  (b) the IMDb file prior_work/data/IMDB-Movie-Data.csv (US domestic gross, 2006-2016),
+      matched on title + year. Worldwide revenue can never be below domestic gross,
+      so this gives an independent lower bound that does not rely on TMDB.
 
-Findings it reproduces
-  1. Revenue of every film whose true revenue exceeds ~$50M is divided by 10.
-  2. Films that have NO reported revenue in TMDB carry an imputed revenue value.
-  3. Trailer view/like counts contain negative values (i.e. they are synthetic).
-  4. The encoded file assigns budgets/trailers to 1910s silent films.
+Findings it reproduces (for the matched films only)
+  1. Revenue above ~$50M is about one-tenth of the TMDB value.
+  2. Many of these values are below the film's US domestic gross alone.
+  3. Films with NO reported revenue in TMDB carry a revenue value in the prior file.
+  4. Trailer view/like counts include negative values, which genuine counts cannot have;
+     the origin of these fields could not be traced.
 
 Usage
     python audit_prior_data.py
@@ -91,7 +95,7 @@ def main():
     jb = j[(j["budget_tmdb"] > 0) & (j["budget"] > 0)]
     budget_match = float((np.abs(np.log10(jb["budget_tmdb"] / jb["budget"])) < 0.01).mean())
 
-    # synthetic trailer features
+    # trailer features: implausible values (negative counts, trailers for silent films)
     neg_views = float((prior["trailer_views"] < 0).mean())
     neg_likes = float((prior["trailer_likes"] < 0).mean())
     enc = pd.read_csv(PRIOR / "movie_data_encoded.csv", low_memory=False)
@@ -102,6 +106,29 @@ def main():
     print(f"\n[3/4] Trailer views < 0: {neg_views:.1%} of rows; trailer likes < 0: {neg_likes:.1%}")
     print(f"      Encoded file: {len(pre1930)} pre-1930 films, "
           f"{(pre1930['trailer_views'].abs() > 0).mean():.0%} of them have non-zero 'trailer views'")
+
+    # Independent check against IMDb US domestic gross (does not use TMDB at all)
+    imdb = pd.read_csv(PRIOR / "IMDB-Movie-Data.csv")
+    imdb = imdb.dropna(subset=["Revenue (Millions)"])
+    imdb["key"] = imdb["Title"].str.lower().str.strip() + "|" + imdb["Year"].astype(str)
+    pk = prior.assign(key=prior["title"].astype(str).str.lower().str.strip() + "|"
+                      + pd.to_datetime(prior["release_date"], errors="coerce", format="mixed").dt.year.astype("Int64").astype(str))
+    ji = pk.merge(imdb[["key", "Revenue (Millions)"]], on="key").drop_duplicates("key")
+    ji["domestic"] = ji["Revenue (Millions)"] * 1e6
+    big = ji[ji["domestic"] > 5e7]
+    big_tmdb = big.merge(ref[["id", "revenue"]], on="id", suffixes=("", "_tmdb"))
+    big_tmdb = big_tmdb[big_tmdb["revenue_tmdb"] > 0]
+    imdb_check = {
+        "n_matched_imdb": len(ji), "n_domestic_gt_50M": len(big),
+        "share_prior_below_domestic": float((big["revenue"] < big["domestic"]).mean()),
+        "median_prior_over_domestic": float((big["revenue"] / big["domestic"]).median()),
+        "n_with_tmdb": len(big_tmdb),
+        "share_tmdb_below_domestic": float((big_tmdb["revenue_tmdb"] < big_tmdb["domestic"]).mean()),
+        "median_tmdb_over_domestic": float((big_tmdb["revenue_tmdb"] / big_tmdb["domestic"]).median()),
+    }
+    print(f"\n      IMDb check: {len(big)} films with US domestic gross > $50M; prior 'worldwide' revenue "
+          f"is below the domestic gross for {imdb_check['share_prior_below_domestic']:.1%} of them "
+          f"(TMDB: {imdb_check['share_tmdb_below_domestic']:.1%})")
 
     # Consequence for inference: simple log-log elasticity on matched films
     m = pos[(pos["budget"] >= 1e4) & (pos["revenue_tmdb"] >= 1e4)].copy()
@@ -157,6 +184,7 @@ def main():
         "elasticity_prior_revenue": fit_prior.params["lb"], "r2_prior_revenue": fit_prior.rsquared,
         "elasticity_tmdb_revenue": fit_true.params["lb"], "r2_tmdb_revenue": fit_true.rsquared,
         "n_elasticity_check": len(m),
+        "imdb_domestic_check": imdb_check,
         "examples": pos[pos["status"] == "Exactly 10x too small"].nlargest(5, "revenue_tmdb")[
             ["title", "revenue", "revenue_tmdb"]].to_dict("records"),
     }

@@ -61,6 +61,15 @@
   "elasticity_tmdb_revenue": 0.8748953439530824,
   "r2_tmdb_revenue": 0.41993501415293777,
   "n_elasticity_check": 5532,
+  "imdb_domestic_check": {
+    "n_matched_imdb": 788,
+    "n_domestic_gt_50M": 413,
+    "share_prior_below_domestic": 1.0,
+    "median_prior_over_domestic": 0.23320928888565398,
+    "n_with_tmdb": 412,
+    "share_tmdb_below_domestic": 0.03640776699029126,
+    "median_tmdb_over_domestic": 2.3062511623593984
+  },
   "examples": [
     {
       "title": "Star Wars: The Force Awakens",

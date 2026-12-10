@@ -1,5 +1,5 @@
 model,features,test_r2_log,test_rmse_log
 OLS,pre-release only,0.5086611692509158,1.651540016076986
 OLS,+ post-release votes/popularity,0.5926140091668448,1.5038398956803103
-Gradient boosting,pre-release only,0.5197253995544278,1.632839006556744
-Gradient boosting,+ post-release votes/popularity,0.6059888506146691,1.4789476871977272
+Gradient boosting,pre-release only,0.5223379924672937,1.6283917997870514
+Gradient boosting,+ post-release votes/popularity,0.6266834339944028,1.4395845864900627

@@ -9,7 +9,7 @@ Beyond Prediction: What Drives Movie Box Office Success?
   Released 1980-2016                                          32,713
   Runtime 40-240 min                                          30,368
   Budget and revenue reported (> 0)                            4,787
-  Budget and revenue >= $10,000 (unit errors removed)          4,700
+  Budget and revenue >= $10,000 (quality-control threshold)    4,700
   At least one genre                                           4,692
 
 [2/9] Building features...
@@ -40,9 +40,9 @@ Beyond Prediction: What Drives Movie Box Office Success?
              OLS: budget only          1.697        0.481                    0.667
 OLS: all pre-release features          1.652        0.509                    0.638
                    Ridge (CV)          1.651        0.509                    0.639
-                   Lasso (CV)          1.640        0.515                    0.635
+                   Lasso (CV)          1.639        0.516                    0.638
                 Random forest          1.642        0.514                    0.658
-    Gradient boosting (tuned)          1.633        0.520                    0.645
+    Gradient boosting (tuned)          1.628        0.522                    0.647
 
 [8/9] Sensitivity analyses and sample-selection check...
                     specification    n  Budget elasticity  Horror  Summer (May-Jul)

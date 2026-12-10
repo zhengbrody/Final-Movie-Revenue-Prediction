@@ -29,13 +29,13 @@ The paper is in [`Paper.pdf`](Paper.pdf) (LaTeX source in [`paper/`](paper/)).
 
 | # | Finding | Evidence |
 |---|---------|----------|
-| 1 | **Budget dominates.** Revenue scales almost one-for-one with budget (simple elasticity 0.98), so the revenue/budget multiple is flat in budget. Conditional elasticity: **0.84** (95% CI 0.79–0.89). | Fig. 2, Table II |
-| 2 | **Budget explains ~62% of explained variance.** Pre-release features reach R² = 0.503. Shapley shares: budget 0.310, genre 0.065 (13%), release month 0.021 (4%), sequel 0.025 (5%), runtime/language/U.S. 0.080 (16%). | Fig. 5, Table III |
-| 3 | **Raw genre gaps are mostly budget gaps.** Adventure earns ≈4× more unconditionally but no more after controls. Horror goes from −0.52 to +0.18 log points. Robust conditional effects: Family **+34%**, Animation **+33%**, Drama **−33%** (FDR q < 0.05). | Fig. 3 |
-| 4 | **Seasonality is real but smaller than it looks.** Big films go to summer and the holidays. After controls, the best-to-worst month spread shrinks from 1.40 to 0.57 log points: July **+36%**, June +18%, December +16%, September **−23%** vs. the average month. | Fig. 4 |
-| 5 | **Nonlinear models don't help.** Test RMSE: OLS 1.65, tuned gradient boosting 1.63 (paired difference CI includes 0). The typical error is ≈5× in dollars; only 43% of predictions fall within 2× of actual revenue. | Fig. 6, Table IV |
-| 6 | **Leakage inflates accuracy.** Adding post-release votes/popularity raises test R² from 0.51 to 0.59–0.61. A naive "franchise" flag also leaks: series *originators* look better than sequels because only hits get sequels. | Fig. 6 |
-| 7 | **The earlier project's data was corrupted.** Every film earning more than $50M had its revenue **divided by 10** (Avatar: $292M instead of $2.92B), 2,730 films had **imputed** revenue, and trailer features were **synthetic** (7.6% negative view counts). With the corrupted target, the budget elasticity is 0.47 instead of 0.87. | Fig. 8, Section VI |
+| 1 | **Budget dominates.** Revenue scales almost one-for-one with budget (simple elasticity 0.98), so the revenue/budget multiple is flat in budget. Conditional elasticity: **0.84** (95% CI 0.79–0.89). | Paper Fig. 2, §V-A |
+| 2 | **Budget explains ~62% of explained variance.** Pre-release features reach R² = 0.503. Shapley shares: budget 0.310, genre 0.065 (13%), release month 0.021 (4%), sequel 0.025 (5%), runtime/language/U.S. 0.080 (16%). | Paper Table III |
+| 3 | **Raw genre gaps are mostly budget gaps.** Adventure earns ≈4× more unconditionally but no more after controls. Horror goes from −0.52 to +0.18 log points. Robust conditional effects: Family **+34%**, Animation **+33%**, Drama **−33%** (FDR q < 0.05). | Paper Fig. 3, Table II |
+| 4 | **Seasonality is real but smaller than it looks.** Big films go to summer and the holidays. After controls, the best-to-worst month spread shrinks from 1.40 to 0.57 log points: July **+36%**, June +18%, December +16%, September **−23%** vs. the average month. | Paper Fig. 4 |
+| 5 | **Nonlinear models don't help.** Test RMSE: OLS 1.65, tuned gradient boosting 1.63 (paired difference CI includes 0). All tuning uses forward-chaining validation inside the training years. The typical error is ≈5× in dollars; only 43% of predictions fall within 2× of actual revenue. | Paper Table IV |
+| 6 | **Leakage inflates accuracy.** Adding post-release votes/popularity raises test R² from 0.51 to 0.59–0.63. A naive "franchise" flag also leaks: series *originators* look better than sequels because only hits get sequels. | Paper §V-E |
+| 7 | **The earlier project's revenue data is unreliable.** For matched films above ~$50M, revenue is about **one-tenth** of TMDB (Avatar: $292M instead of $2.92B), and for all 413 films with US domestic gross > $50M in IMDb it is **below the domestic gross**. 2,730 films without TMDB revenue carry a revenue value, and trailer counts are implausible (7.6% negative). With this revenue column the budget elasticity is 0.47 instead of 0.87. | Paper Fig. 5, §VI |
 
 ---
 
@@ -65,8 +65,9 @@ All tables go to `results/`, all figures to `figures/`, and every number in the 
 ```
 Final-Movie-Revenue-Prediction/
 ├── README.md                     # This file
-├── Paper.pdf                     # Final report: 4 pages + references + code appendix (IEEE format)
+├── Paper.pdf                     # Final report: 5 pages + references + code appendix (IEEE format)
 ├── paper/main.tex                # LaTeX source of the paper
+├── paper/make_code_excerpt.py    # Writes the code appendix (paper/code_excerpt.py) from run_analysis.py
 ├── run_analysis.py               # Main reproducible pipeline (9 stages)
 ├── audit_prior_data.py           # Audit of the earlier project's dataset
 ├── Analysis.ipynb                # Interactive, executed walkthrough
@@ -98,7 +99,7 @@ Final-Movie-Revenue-Prediction/
 | Released 1980–2016 | 32,713 |
 | Runtime 40–240 min | 30,368 |
 | Budget **and** revenue reported | 4,787 |
-| Budget and revenue ≥ $10,000 (unit errors removed) | 4,700 |
+| Budget and revenue ≥ $10,000 (quality-control threshold) | 4,700 |
 | ≥ 1 genre → **analysis sample** | **4,692** |
 
 **Variables** (all known *before* release):
@@ -124,14 +125,14 @@ Post-release audience metrics (vote count, popularity, rating) are used **only**
 |-------|--------|--------|
 | Transformation | log(revenue); Box-Cox λ̂ = 0.16 supports log | `fig1_revenue_distribution.png` |
 | Budget association | Pearson/Spearman with 1,000-rep bootstrap CIs; simple and multiple elasticity | `fig2_budget_vs_revenue.png` |
-| Genre tests | Kruskal–Wallis; per-genre Welch *t* + BH-FDR; conditional effects from the full model | `genre_effects.csv`, `fig3` |
+| Genre tests | Kruskal–Wallis; per-genre Welch *t* + BH-FDR (raw); HC3 regression *p* + BH *q* (adjusted) | `genre_effects.csv`, `fig3` |
 | Timing tests | Kruskal–Wallis/ANOVA; HC3 contrasts vs. the average month | `month_effects.csv`, `fig4` |
 | Full model | OLS + HC3 SEs; robust Wald χ² block tests | `regression_full_model.csv` |
 | Contribution | Exact Shapley/LMG over 2⁶ subset models; 500 bootstrap reps | `variance_decomposition.csv`, `fig5` |
-| Prediction | Time split; OLS, ridge, lasso, RF, tuned HistGradientBoosting; paired bootstrap | `model_comparison.csv`, `fig6` |
+| Prediction | Time split; all tuning by forward-chaining year-block CV inside 1980–2010; OLS, ridge, lasso, RF, HistGradientBoosting; paired bootstrap | `model_comparison.csv`, `fig6` |
 | Leakage | ± post-release votes/popularity/rating | `leakage_experiment.csv` |
 | Diagnostics | Residual plots, Q–Q, Jarque–Bera, Breusch–Pagan, VIF, Cook's D | `fig7_regression_diagnostics.png` |
-| Sensitivity | ≥ $1M films; U.S./English only; drop influential; 2000–2016; median regression | `sensitivity_analyses.csv` |
+| Sensitivity | Cleaning threshold ($0–$1M); U.S./English only; drop influential; 2000–2016; median regression | `threshold_sensitivity.csv`, `sensitivity_analyses.csv` |
 
 ---
 
@@ -156,9 +157,9 @@ Post-release audience metrics (vote count, popularity, rating) are used **only**
 | OLS, budget only | 1.697 | [1.59, 1.80] | 0.48 | 67% |
 | OLS, all pre-release | 1.652 | [1.55, 1.75] | 0.51 | 64% |
 | Ridge (CV) | 1.651 | [1.55, 1.75] | 0.51 | 64% |
-| Lasso (CV) | 1.640 | [1.54, 1.74] | 0.52 | 64% |
+| Lasso (CV) | 1.639 | [1.53, 1.74] | 0.52 | 64% |
 | Random forest | 1.642 | [1.55, 1.74] | 0.51 | 66% |
-| Gradient boosting (tuned) | 1.633 | [1.53, 1.73] | 0.52 | 65% |
+| Gradient boosting (tuned) | 1.628 | [1.52, 1.72] | 0.52 | 65% |
 
 ### Figures
 
@@ -183,12 +184,13 @@ Post-release audience metrics (vote count, popularity, rating) are used **only**
 | Other mismatch | 854 | 5.0% |
 | Not in 2017 snapshot (mostly post-2017) | 7,006 | 41.1% |
 
-- Only **1 of 2,212** matched films with true revenue above $50M keeps its true value, and 96.9% are within 10^±0.2 of exactly one-tenth. Films below $50M are untouched. Budgets are correct in 94% of cases.
+- Only **1 of 2,212** matched films with TMDB revenue above $50M has the TMDB value, and 96.9% are within 10^±0.2 of one-tenth of it. Films below $50M match. Budgets agree in 94% of cases.
+- **Independent check (IMDb, not TMDB):** for all 413 matched films with US domestic gross > $50M, the prior file's "worldwide" revenue is *below* the domestic gross (median ratio 0.23); TMDB is below it for only 3.6% (median ratio 2.3).
 - The encoded modeling file inherits the error (Avatar: budget $347M, revenue $427M after inflation adjustment).
-- 7.6% of `trailer_views` are negative, and all 67 pre-1930 silent films have non-zero trailer metrics. Trailer likes were the top-ranked feature of the earlier XGBoost model.
+- 7.6% of `trailer_views` are negative, and all 67 pre-1930 silent films have non-zero trailer metrics, which genuine counts cannot show; the origin of these fields could not be traced. Trailer likes were the top-ranked feature of the earlier XGBoost model.
 - On matched films, the budget elasticity is **0.47** (R² 0.26) with the prior revenue column but **0.87** (R² 0.42) with TMDB revenue.
 
-The earlier R² ≈ 0.83 was therefore computed on a partly corrupted, partly imputed target with synthetic predictors, and is not comparable to the ≈ 0.5 reported here.
+The earlier project also used a different sample, features and evaluation design, so its R² ≈ 0.83 is not directly comparable to the ≈ 0.5 here; the revenue discrepancy means its results cannot be relied on as they stand.
 
 ---
 
