@@ -65,7 +65,7 @@ All tables go to `results/`, all figures to `figures/`, and every number in the 
 ```
 Final-Movie-Revenue-Prediction/
 ├── README.md                     # This file
-├── Paper.pdf                     # Final report: 5 pages + references + code appendix (IEEE format)
+├── Paper.pdf                     # Final report: 6-page body + references + code appendix (IEEE format)
 ├── paper/main.tex                # LaTeX source of the paper
 ├── paper/make_code_excerpt.py    # Writes the code appendix (paper/code_excerpt.py) from run_analysis.py
 ├── run_analysis.py               # Main reproducible pipeline (9 stages)

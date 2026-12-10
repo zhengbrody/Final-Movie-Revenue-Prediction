@@ -49,11 +49,11 @@ all box office revenue. This uncertainty has been studied for a long time \cite{
 with the role of budgets, stars, and sequels \cite{ravid1999, eliashberg2006}.
 
 This project examines which observable characteristics of a film are associated with its worldwide
-revenue, and how much of the variation in revenue budget, genre, and release timing can each account
-for. We also test whether more flexible models predict revenue for new releases better than a
+revenue, and how much of the variation in revenue can be explained by budget, genre, and release
+timing. We also test whether more flexible models predict revenue for new releases better than a
 linear model. Three kinds of statements appear in this report, and we try to keep them apart:
 associations estimated by regression, out-of-sample prediction, and causal effects. The data only
-support the first two. ``Drives'' in the title should be read as ``is associated with''.
+support the first two.
 
 The work is informed by our earlier undergraduate project, which trained XGBoost and GAM models to
 predict revenue. When we checked that project's data file against public sources, we found
@@ -358,36 +358,40 @@ Table~\ref{tab:sens} re-estimates the key coefficients with different cleaning t
 subsets, without influential observations (Cook's $D>4/n$), and with median regression, which is
 less sensitive to the left tail. The budget elasticity stays between 0.75 and 0.88, and the
 sequel, Drama, and Animation effects keep their sign, with 95\% intervals that exclude zero in every
-version. The Horror coefficient is between 0.18 and 0.29 throughout, and its interval excludes zero
-in all alternative fits, so the borderline result in the main model appears to reflect a small number
-of extreme films rather than the absence of an effect.
+version. The Horror coefficient is positive in every version (0.18 to 0.29), and its interval
+excludes zero in all alternative fits. These results suggest that the Horror estimate is influenced
+by extreme observations, although it does not meet the multiple-testing threshold in the main
+specification.
 
-\begin{table}[t]
-\caption{Key Coefficients Under Alternative Specifications}
+\begin{table*}[t]
+\caption{Key Coefficients Under Alternative Specifications (95\% Confidence Intervals)}
 \label{tab:sens}
 \centering
-\setlength{\tabcolsep}{2.8pt}
+\setlength{\tabcolsep}{4pt}
 \footnotesize
 \begin{tabular}{lrccccc}
 \toprule
-Specification & $n$ & Budget & Sequel & Drama & Anim. & Horror\\
+Specification & $n$ & Budget elasticity & Sequel & Drama & Animation & Horror\\
 \midrule
-Main (threshold \$10k) & 4,692 & 0.84 & 0.63 & $-0.40$ & 0.28 & 0.18\\
-No threshold & 4,778 & 0.83 & 0.68 & $-0.36$ & 0.39 & 0.29\\
-Threshold \$1k & 4,722 & 0.85 & 0.63 & $-0.40$ & 0.37 & 0.20\\
-Threshold \$100k & 4,569 & 0.80 & 0.61 & $-0.33$ & 0.26 & 0.20\\
-Threshold \$1M & 4,189 & 0.75 & 0.54 & $-0.26$ & 0.19 & 0.22\\
-U.S., English only & 3,791 & 0.88 & 0.58 & $-0.40$ & 0.26 & 0.24\\
-Drop Cook's $D>4/n$ & 4,431 & 0.85 & 0.57 & $-0.33$ & 0.32 & 0.25\\
-Released 2000--2016 & 3,260 & 0.88 & 0.65 & $-0.45$ & 0.37 & 0.25\\
-Median regression & 4,692 & 0.85 & 0.49 & $-0.34$ & 0.34 & 0.27\\
+Main (threshold \$10k) & 4,692 & 0.84 [0.79, 0.89] & 0.63 [0.52, 0.73] & $-0.40$ [$-0.51$, $-0.29$] & 0.28 [0.08, 0.48] & 0.18 [0.00, 0.36] \\
+No threshold & 4,778 & 0.83 [0.76, 0.91] & 0.68 [0.55, 0.80] & $-0.36$ [$-0.50$, $-0.22$] & 0.38 [0.17, 0.60] & 0.29 [0.09, 0.49] \\
+Threshold \$1k & 4,722 & 0.85 [0.79, 0.90] & 0.63 [0.51, 0.74] & $-0.39$ [$-0.51$, $-0.27$] & 0.37 [0.16, 0.58] & 0.20 [0.01, 0.38] \\
+Threshold \$100k & 4,569 & 0.80 [0.75, 0.84] & 0.61 [0.51, 0.70] & $-0.32$ [$-0.42$, $-0.23$] & 0.26 [0.08, 0.44] & 0.19 [0.04, 0.35] \\
+Threshold \$1M & 4,189 & 0.75 [0.70, 0.79] & 0.54 [0.46, 0.63] & $-0.26$ [$-0.34$, $-0.17$] & 0.19 [0.01, 0.36] & 0.22 [0.09, 0.35] \\
+U.S., English only & 3,791 & 0.88 [0.81, 0.95] & 0.58 [0.46, 0.69] & $-0.40$ [$-0.52$, $-0.27$] & 0.26 [0.04, 0.47] & 0.23 [0.05, 0.42] \\
+Drop Cook's $D>4/n$ & 4,431 & 0.85 [0.81, 0.88] & 0.57 [0.49, 0.65] & $-0.33$ [$-0.42$, $-0.25$] & 0.32 [0.16, 0.47] & 0.25 [0.12, 0.38] \\
+Released 2000--2016 & 3,260 & 0.88 [0.82, 0.94] & 0.65 [0.52, 0.77] & $-0.45$ [$-0.59$, $-0.31$] & 0.36 [0.15, 0.58] & 0.25 [0.01, 0.48] \\
+Median regression$^\dagger$ & 4,692 & 0.85 [0.81, 0.88] & 0.49 [0.37, 0.61] & $-0.34$ [$-0.44$, $-0.25$] & 0.34 [0.13, 0.55] & 0.27 [0.13, 0.42] \\
 \bottomrule
 \end{tabular}
 \vspace{2pt}
 
-{\footnotesize Threshold: minimum budget and revenue. All intervals are in
-\texttt{results/threshold\_sensitivity.csv} and \texttt{results/sensitivity\_analyses.csv}.}
-\end{table}
+{\footnotesize Coefficients on the log-revenue scale. Threshold: minimum budget and revenue. OLS rows use HC3
+robust standard errors. $^\dagger$Median regression uses the default kernel-based robust covariance of
+\texttt{statsmodels} QuantReg. Intervals are not adjusted for multiple comparisons. Source:
+\texttt{results/threshold\_sensitivity.csv} and \texttt{results/sensitivity\_analyses.csv} in the
+repository.}
+\end{table*}
 
 \section{Audit of the Earlier Project's Data}
 \label{sec:audit}
