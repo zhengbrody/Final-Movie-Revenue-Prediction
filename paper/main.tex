@@ -80,10 +80,11 @@ main models.
 
 \section{Methods}
 The core of the analysis uses methods from the course: hypothesis tests, bootstrap confidence
-intervals, correlation, and linear regression. We added a few extensions where the data required
-them, and each is motivated below.
+intervals, correlation, and linear regression \cite{ross2019, degroot2012}. We added a few extensions
+where the data required them, and each is motivated below.
 
-Revenue is strongly right-skewed (skewness 4.4), so we model log revenue. A coefficient $\beta$ then
+Revenue is strongly right-skewed (skewness 4.4; Fig.~\ref{fig:dist}), and the Box-Cox estimate
+$\hat\lambda=0.16$ is close to the log transform, so we model log revenue. A coefficient $\beta$ then
 means a $(e^{\beta}-1)\times100\%$ difference in revenue, and the coefficient on log budget is an
 elasticity. Correlations come with 95\% percentile bootstrap intervals from 1,000 resamples
 \cite{efron1993}. Differences across genres and months are tested with the Kruskal--Wallis test
@@ -106,6 +107,13 @@ bootstrap resamples for intervals. For prediction, models are trained on 1980--2
 tested once on 2011--2016 (1,296 films). All tuning uses the training years only, with
 forward-chaining validation by release year. We compare OLS, ridge and lasso \cite{tibshirani1996}, a
 random forest \cite{breiman2001}, and gradient boosting \cite{friedman2001}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig1_revenue_distribution.png}
+\caption{Distribution of worldwide revenue on the raw and log scales ($n=4{,}692$).}
+\label{fig:dist}
+\end{figure}
 
 \begin{figure}[t]
 \centering
@@ -226,8 +234,20 @@ Gradient boosting & 1.628 & [1.52, 1.72] & 0.52 & 65\%\\
 \end{table}
 
 \subsection{Model Checks}
-About 8.5\% of films earn less than 14\% of their predicted revenue, mostly limited releases and
-flops, which makes the residuals left-skewed. Collinearity is low (maximum VIF 2.7). In eight
+Fig.~\ref{fig:diag} checks the regression assumptions. The residual spread is larger for films with
+low fitted revenue, which matches the Breusch--Pagan result, and the Q-Q plot shows a heavier left tail
+than a normal distribution: about 8.5\% of films earn less than 14\% of their predicted revenue, mostly
+limited releases and flops. This is why we use HC3 errors and also check the estimates with median
+regression. Collinearity is low (maximum VIF 2.7).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig7_regression_diagnostics.png}
+\caption{Residual diagnostics for the full model: (a) residuals against fitted values with a LOWESS
+curve; (b) normal Q-Q plot of the residuals.}
+\label{fig:diag}
+\end{figure}
+ In eight
 alternative fits (different cleaning thresholds, subsets, removal of influential points, and median
 regression; Appendix~A), the budget elasticity stays between 0.75 and 0.88, and the sequel, Drama, and
 Animation effects keep their sign with 95\% intervals that exclude zero. The Horror estimate is
@@ -281,6 +301,10 @@ industry: Critical issues in practice, current research, and new research direct
 \emph{Marketing Science}, vol.~25, no.~6, pp.~638--661, 2006.
 \bibitem{banik2017} R. Banik, ``The Movies Dataset: Metadata on over 45,000 movies,'' Kaggle, 2017.
 [Online]. Available: \url{https://www.kaggle.com/datasets/rounakbanik/the-movies-dataset}
+\bibitem{ross2019} S. M. Ross, \emph{A First Course in Probability}, 10th ed. Hoboken, NJ, USA: Pearson,
+2019.
+\bibitem{degroot2012} M. H. DeGroot and M. J. Schervish, \emph{Probability and Statistics}, 4th ed.
+Boston, MA, USA: Addison-Wesley, 2012.
 \bibitem{efron1993} B. Efron and R. J. Tibshirani, \emph{An Introduction to the Bootstrap}. New York,
 NY, USA: Chapman \& Hall, 1993.
 \bibitem{kruskal1952} W. H. Kruskal and W. A. Wallis, ``Use of ranks in one-criterion variance
@@ -330,14 +354,6 @@ At least one genre (analysis sample) & 4,692\\
 \bottomrule
 \end{tabular}
 \end{table}
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.95\columnwidth]{fig1_revenue_distribution.png}
-\caption{Distribution of worldwide revenue on the raw and log scales. The Box-Cox estimate for
-revenue is $\hat\lambda=0.16$, close to the log transform.}
-\label{fig:dist}
-\end{figure}
 
 \emph{Genre tests.} Table~\ref{tab:genre} lists the raw and adjusted effect of every genre. Ten of
 the 17 raw differences are significant after BH correction (Welch $t$-tests), but only three adjusted
