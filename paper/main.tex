@@ -5,6 +5,7 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{url}
+\usepackage{placeins}
 \usepackage{listings}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
@@ -65,8 +66,8 @@ production countries, and series (collection) membership. We kept released featu
 (40--240 minutes) from 1980 to 2016, leaving 30,368 films, of which only 4,787 report both a budget
 and a revenue. We then applied a quality-control threshold of \$10,000 on both values. Some of the 87
 removed records look like unit errors (for example, a budget of ``8'' with a revenue of ``16''), but
-we could not verify each one, and Appendix~A shows that the main estimates change little when the
-threshold is removed or raised to \$1M. The final sample has 4,692 films (Appendix~A, Table~\ref{tab:flow}). It is
+we could not verify each one, and Table~\ref{tab:sens} shows that the main estimates change little when
+the threshold is removed or raised to \$1M. The final sample has 4,692 films (Table~\ref{tab:flow}). It is
 not random: compared with eligible films without financial data, these films have far more TMDB votes
 (median 306 vs.\ 10) and are more often U.S.\ productions (81\% vs.\ 40\%), so the results describe
 mostly wide-release, Hollywood-style films.
@@ -75,9 +76,27 @@ The outcome is log worldwide revenue. The predictors form six blocks: log budget
 (a film can have several); 11 release-month indicators; release year (linear and quadratic); a sequel
 indicator; and other controls (runtime, English language, U.S.\ production). TMDB's collection field
 also marks the \emph{first} film of a series, which usually became a series only because it
-succeeded, so we count a film as a sequel only if an earlier film of the same collection exists in
-TMDB. TMDB vote counts, popularity, and ratings are recorded after release and are excluded from all
+succeeded: used directly, originators get a larger coefficient (1.14) than actual sequels (0.86). We
+therefore count a film as a sequel only if an earlier film of the same collection exists in TMDB. TMDB vote counts, popularity, and ratings are recorded after release and are excluded from all
 main models.
+
+\begin{table}[t]
+\caption{Sample Construction}
+\label{tab:flow}
+\centering
+\begin{tabular}{lr}
+\toprule
+Step & Films\\
+\midrule
+TMDB records (valid, de-duplicated id) & 45,422\\
+Released, 1980--2016 & 32,713\\
+Runtime between 40 and 240 minutes & 30,368\\
+Budget and revenue both reported ($>0$) & 4,787\\
+Budget and revenue at least \$10,000 & 4,700\\
+At least one genre (analysis sample) & 4,692\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Methods}
 The core of the analysis uses methods from the course: hypothesis tests, bootstrap confidence
@@ -111,14 +130,14 @@ random forest \cite{breiman2001}, and gradient boosting \cite{friedman2001}.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.95\columnwidth]{fig1_revenue_distribution.png}
+\includegraphics[width=0.80\columnwidth]{fig1_revenue_distribution.png}
 \caption{Distribution of worldwide revenue on the raw and log scales ($n=4{,}692$).}
 \label{fig:dist}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.85\columnwidth]{fig2_budget_vs_revenue.png}
+\includegraphics[width=0.68\columnwidth]{fig2_budget_vs_revenue.png}
 \caption{Budget versus revenue on log scales. Orange: OLS fit; dashed: LOWESS; dotted: revenue
 equal to budget.}
 \label{fig:budget}
@@ -138,10 +157,10 @@ and each extra 10 minutes of runtime about 17\% more (all $p<0.001$).
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.70\textwidth]{fig3_genre_effects.png}
+\includegraphics[width=0.56\textwidth]{fig3_genre_effects.png}
 \caption{Left: raw genre differences in mean log revenue (open circles) and adjusted effects from the
 full model (filled, HC3 95\% intervals, not adjusted for multiple comparisons). Right: raw differences
-in log(revenue/budget). Full test results are in Appendix~A.}
+in log(revenue/budget). Test results for every genre are in Table~\ref{tab:genre}.}
 \label{fig:genre}
 \end{figure*}
 
@@ -151,8 +170,46 @@ across genres, and most of the raw gaps shrink after adjustment (Fig.~\ref{fig:g
 films earn about four times as much as other films in the raw data, while the adjusted estimate is
 0.06 and not significant; Action, Fantasy, and Science Fiction behave similarly. For Horror and
 Documentary the sign changes: they earn less in the raw data mainly because their budgets are small.
-Only three genres meet $q<0.05$: Family ($+34\%$), Animation ($+33\%$), and Drama ($-33\%$). Horror
-has an unadjusted $p$ of 0.045 but $q=0.15$, so we do not count it as significant.
+Ten of the 17 raw differences are significant after BH correction (Welch $t$-tests), and the genre
+block is jointly significant in the full model (robust Wald $\chi^2_{17}=154$, $p<10^{-23}$), but only
+three adjusted effects meet $q<0.05$ (Table~\ref{tab:genre}): Family ($+34\%$), Animation ($+33\%$),
+and Drama ($-33\%$). Horror has an unadjusted $p$ of 0.045 but $q=0.15$, so we do not count it as
+significant.
+
+\begin{table}[t]
+\caption{Raw and Adjusted Genre Effects on Log Revenue}
+\label{tab:genre}
+\centering
+\setlength{\tabcolsep}{2.6pt}
+\footnotesize
+\begin{tabular}{lrrcrr}
+\toprule
+Genre & $n$ & Raw & Adjusted [95\% CI] & $p$ & $q$\\
+\midrule
+Family & 480 & 1.30 & 0.29 [0.14, 0.45] & $<$.001 & .001\\
+Animation & 262 & 1.28 & 0.28 [0.08, 0.48] & .006 & .031\\
+Horror & 523 & $-0.52$ & 0.18 [0.00, 0.36] & .045 & .153\\
+Documentary & 53 & $-2.01$ & 0.17 [$-0.42$, 0.75] & .576 & .753\\
+Romance & 860 & $-0.28$ & 0.12 [$-0.01$, 0.24] & .067 & .190\\
+Comedy & 1,683 & 0.04 & 0.10 [$-0.01$, 0.22] & .087 & .212\\
+Adventure & 831 & 1.38 & 0.06 [$-0.06$, 0.18] & .362 & .548\\
+Crime & 757 & 0.00 & 0.02 [$-0.10$, 0.15] & .721 & .758\\
+Mystery & 381 & 0.05 & $-0.03$ [$-0.20$, 0.15] & .758 & .758\\
+Thriller & 1,350 & 0.07 & $-0.03$ [$-0.15$, 0.09] & .642 & .753\\
+Fantasy & 467 & 1.05 & $-0.03$ [$-0.16$, 0.10] & .665 & .753\\
+Action & 1,258 & 0.77 & $-0.05$ [$-0.17$, 0.07] & .382 & .548\\
+Music & 145 & $-0.12$ & $-0.13$ [$-0.41$, 0.16] & .380 & .548\\
+War & 151 & 0.05 & $-0.14$ [$-0.45$, 0.17] & .387 & .548\\
+History & 180 & 0.01 & $-0.15$ [$-0.41$, 0.11] & .268 & .548\\
+Science Fiction & 563 & 0.61 & $-0.16$ [$-0.29$, $-0.02$] & .022 & .092\\
+Drama & 2,205 & $-0.87$ & $-0.40$ [$-0.51$, $-0.29$] & $<$.001 & $<$.001\\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+
+{\footnotesize Raw: difference in mean log revenue (with vs.\ without the genre). Adjusted: coefficient
+in the full model. $p$: unadjusted HC3 Wald test. $q$: BH-adjusted across the 17 genres.}
+\end{table}
 
 \subsection{Release Timing}
 June, July, and December releases earn the most in the raw data, and January and September releases
@@ -160,11 +217,12 @@ the least (Kruskal--Wallis $H=269$, $p<10^{-50}$; Fig.~\ref{fig:month}). The med
 or December release is \$30M, compared with \$15M in September. After adjustment, the gap between the
 best and worst month falls from 1.40 to 0.57 on the log scale. The month block remains jointly
 significant (Wald $\chi^2_{11}=43.3$, $p<10^{-5}$); July ($+36\%$ relative to the average month) and
-September ($-23\%$) stand out ($p<0.001$ each).
+September ($-23\%$) stand out ($p<0.001$ each); June and December are about 16--18\% above average,
+with $p\approx0.02$ before any correction for 12 months.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.95\columnwidth]{fig4_release_month_effects.png}
+\includegraphics[width=0.80\columnwidth]{fig4_release_month_effects.png}
 \caption{Release-month effects relative to the average month, before (open) and after (filled)
 adjustment, with unadjusted 95\% intervals. Shaded: summer and holiday seasons.}
 \label{fig:month}
@@ -202,11 +260,40 @@ Total & 0.503 & & & & \\
 {\footnotesize Alone: $R^2$ of the block by itself. Unique: drop in $R^2$ when the block is removed.}
 \end{table}
 
+\begin{table*}[t]
+\caption{Key Coefficients Under Alternative Specifications (95\% Confidence Intervals)}
+\label{tab:sens}
+\centering
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\begin{tabular}{lrccccc}
+\toprule
+Specification & $n$ & Budget elasticity & Sequel & Drama & Animation & Horror\\
+\midrule
+Main (threshold \$10k) & 4,692 & 0.84 [0.79, 0.89] & 0.63 [0.52, 0.73] & $-0.40$ [$-0.51$, $-0.29$] & 0.28 [0.08, 0.48] & 0.18 [0.00, 0.36] \\
+No threshold & 4,778 & 0.83 [0.76, 0.91] & 0.68 [0.55, 0.80] & $-0.36$ [$-0.50$, $-0.22$] & 0.38 [0.17, 0.60] & 0.29 [0.09, 0.49] \\
+Threshold \$1k & 4,722 & 0.85 [0.79, 0.90] & 0.63 [0.51, 0.74] & $-0.39$ [$-0.51$, $-0.27$] & 0.37 [0.16, 0.58] & 0.20 [0.01, 0.38] \\
+Threshold \$100k & 4,569 & 0.80 [0.75, 0.84] & 0.61 [0.51, 0.70] & $-0.32$ [$-0.42$, $-0.23$] & 0.26 [0.08, 0.44] & 0.19 [0.04, 0.35] \\
+Threshold \$1M & 4,189 & 0.75 [0.70, 0.79] & 0.54 [0.46, 0.63] & $-0.26$ [$-0.34$, $-0.17$] & 0.19 [0.01, 0.36] & 0.22 [0.09, 0.35] \\
+U.S., English only & 3,791 & 0.88 [0.81, 0.95] & 0.58 [0.46, 0.69] & $-0.40$ [$-0.52$, $-0.27$] & 0.26 [0.04, 0.47] & 0.23 [0.05, 0.42] \\
+Drop Cook's $D>4/n$ & 4,431 & 0.85 [0.81, 0.88] & 0.57 [0.49, 0.65] & $-0.33$ [$-0.42$, $-0.25$] & 0.32 [0.16, 0.47] & 0.25 [0.12, 0.38] \\
+Released 2000--2016 & 3,260 & 0.88 [0.82, 0.94] & 0.65 [0.52, 0.77] & $-0.45$ [$-0.59$, $-0.31$] & 0.36 [0.15, 0.58] & 0.25 [0.01, 0.48] \\
+Median regression$^\dagger$ & 4,692 & 0.85 [0.81, 0.88] & 0.49 [0.37, 0.61] & $-0.34$ [$-0.44$, $-0.25$] & 0.34 [0.13, 0.55] & 0.27 [0.13, 0.42] \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+
+{\footnotesize Log-revenue scale. Threshold: minimum budget and revenue. OLS rows: HC3 standard errors;
+$^\dagger$median regression: kernel-based robust covariance (\texttt{statsmodels} QuantReg). Intervals are not
+adjusted for multiple comparisons. Source: \texttt{results/threshold\_sensitivity.csv}, \texttt{results/sensitivity\_analyses.csv}.}
+\end{table*}
+
 \subsection{Out-of-Sample Prediction}
 On 2011--2016 films (Table~\ref{tab:pred}), budget alone lowers the test RMSE from 2.36 to 1.70 on
 the log scale, and the full linear model reaches 1.65. The other models land between 1.63 and 1.65;
 gradient boosting was best, but the bootstrap interval for its difference from OLS includes zero
-($-0.049$ to $0.003$). Only 43\% of predictions are within a factor of two of the actual revenue.
+($-0.049$ to $0.003$), and forward-chaining validation within the training years gives the same
+ordering (RMSE 1.46 for OLS, 1.43 for boosting). Only 43\% of predictions are within a factor of two of the actual revenue.
 Adding post-release vote counts, popularity, and ratings raised test $R^2$ from 0.51 to 0.59 (OLS)
 and 0.63 (boosting), but these numbers do not exist at decision time, so the gain is leakage
 \cite{kaufman2012}.
@@ -243,14 +330,14 @@ regression. Collinearity is low (maximum VIF 2.7).
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=0.95\columnwidth]{fig7_regression_diagnostics.png}
+\includegraphics[width=0.80\columnwidth]{fig7_regression_diagnostics.png}
 \caption{Residual diagnostics for the full model: (a) residuals against fitted values with a LOWESS
 curve; (b) normal Q-Q plot of the residuals.}
 \label{fig:diag}
 \end{figure}
  In eight
 alternative fits (different cleaning thresholds, subsets, removal of influential points, and median
-regression; Appendix~A), the budget elasticity stays between 0.75 and 0.88, and the sequel, Drama, and
+regression; Table~\ref{tab:sens}), the budget elasticity stays between 0.75 and 0.88, and the sequel, Drama, and
 Animation effects keep their sign with 95\% intervals that exclude zero. The Horror estimate is
 positive in every version; this suggests it is influenced by extreme observations, although it does
 not meet the multiple-testing threshold in the main specification.
@@ -260,15 +347,27 @@ not meet the multiple-testing threshold in the main specification.
 Our earlier prediction project reported a test $R^2$ of about 0.83. We matched its data file
 (17,034 films) to TMDB by id (10,028 matches). For the matched films, revenue above \$50M is about
 one-tenth of the TMDB value: only one of 2,212 such films has the TMDB value (\emph{Avatar} is listed
-with \$292M instead of \$2.92B). An independent check against the IMDb data in the earlier project
+with \$292M instead of \$2.92B), and 96.9\% are within a factor of $10^{\pm0.2}$ of one-tenth
+(Fig.~\ref{fig:audit}); films below \$50M match TMDB, and budgets agree for 94\% of matched films. An
+independent check against the IMDb data in the earlier project
 gives the same picture: for all 413 matched films with a U.S.\ domestic gross above \$50M, the earlier
-``worldwide'' revenue is below the domestic gross, which is impossible for real worldwide figures. The
+``worldwide'' revenue is below the domestic gross (median ratio 0.23, compared with 2.3 for TMDB),
+which is impossible for real worldwide figures. The
 file also contains revenue values for 2,730 films that have none in TMDB, and trailer counts that
 cannot be genuine (7.6\% are negative). With the old revenue column, the budget elasticity is 0.47
 instead of 0.87. The earlier project also used a different sample, features, and evaluation design,
-so its $R^2$ is not directly comparable to ours. Details are in Appendix~A.
+so its $R^2$ is not directly comparable to ours.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.52\columnwidth]{fig8_prior_data_audit.png}
+\caption{Revenue in the earlier project's data file versus TMDB for matched films. Above \$50M
+(vertical line), the earlier values lie near the line where they equal one-tenth of TMDB.}
+\label{fig:audit}
+\end{figure}
 
 \section{Discussion and Conclusion}
+\enlargethispage{2\baselineskip}
 All estimates here are associations. Studios spend more on projects they already expect to do well
 and place their strongest films in the summer and holiday seasons, so the budget and month
 coefficients partly reflect those expectations. TMDB financial data are crowd-sourced, only 16\% of
@@ -279,11 +378,10 @@ Within these limits, budget is the characteristic most strongly associated with 
 grows almost in proportion to it. Genre and release month account for much less once budget is
 included; what remains is a premium for family and animated films, a penalty for dramas, and an
 advantage for July over September releases. Flexible models did not meaningfully improve predictions
-for new films. The audit of our earlier dataset also changed how we read the earlier prediction
-results: the distorted revenue for high-grossing films nearly halved the estimated budget effect,
-which shows why the outcome variable should be validated against an independent source before
-predictive models are evaluated.
+for new films. In our earlier dataset, distorted revenue for high-grossing films nearly halved the
+budget effect, so the outcome variable should be checked against an independent source first.
 
+\FloatBarrier
 \section*{AI Use Statement}
 I chose the topic and wrote the project plan (research questions, dataset, and analysis approach),
 decided which analyses and checks to include and how to present them, reviewed the results and
@@ -335,128 +433,6 @@ Art.~15, 2012.
 
 \clearpage
 \appendices
-
-\section{Supplementary Results}
-
-\begin{table}[h]
-\caption{Sample Construction}
-\label{tab:flow}
-\centering
-\begin{tabular}{lr}
-\toprule
-Step & Films\\
-\midrule
-TMDB records (valid, de-duplicated id) & 45,422\\
-Released, 1980--2016 & 32,713\\
-Runtime between 40 and 240 minutes & 30,368\\
-Budget and revenue both reported ($>0$) & 4,787\\
-Budget and revenue at least \$10,000 & 4,700\\
-At least one genre (analysis sample) & 4,692\\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\emph{Genre tests.} Table~\ref{tab:genre} lists the raw and adjusted effect of every genre. Ten of
-the 17 raw differences are significant after BH correction (Welch $t$-tests), but only three adjusted
-effects meet $q<0.05$. The genre block is jointly significant in the full model (robust Wald
-$\chi^2_{17}=154$, $p<10^{-23}$).
-
-\begin{table}[h]
-\caption{Raw and Adjusted Genre Effects on Log Revenue}
-\label{tab:genre}
-\centering
-\setlength{\tabcolsep}{2.6pt}
-\footnotesize
-\begin{tabular}{lrrcrr}
-\toprule
-Genre & $n$ & Raw & Adjusted [95\% CI] & $p$ & $q$\\
-\midrule
-Family & 480 & 1.30 & 0.29 [0.14, 0.45] & $<$.001 & .001\\
-Animation & 262 & 1.28 & 0.28 [0.08, 0.48] & .006 & .031\\
-Horror & 523 & $-0.52$ & 0.18 [0.00, 0.36] & .045 & .153\\
-Documentary & 53 & $-2.01$ & 0.17 [$-0.42$, 0.75] & .576 & .753\\
-Romance & 860 & $-0.28$ & 0.12 [$-0.01$, 0.24] & .067 & .190\\
-Comedy & 1,683 & 0.04 & 0.10 [$-0.01$, 0.22] & .087 & .212\\
-Adventure & 831 & 1.38 & 0.06 [$-0.06$, 0.18] & .362 & .548\\
-Crime & 757 & 0.00 & 0.02 [$-0.10$, 0.15] & .721 & .758\\
-Mystery & 381 & 0.05 & $-0.03$ [$-0.20$, 0.15] & .758 & .758\\
-Thriller & 1,350 & 0.07 & $-0.03$ [$-0.15$, 0.09] & .642 & .753\\
-Fantasy & 467 & 1.05 & $-0.03$ [$-0.16$, 0.10] & .665 & .753\\
-Action & 1,258 & 0.77 & $-0.05$ [$-0.17$, 0.07] & .382 & .548\\
-Music & 145 & $-0.12$ & $-0.13$ [$-0.41$, 0.16] & .380 & .548\\
-War & 151 & 0.05 & $-0.14$ [$-0.45$, 0.17] & .387 & .548\\
-History & 180 & 0.01 & $-0.15$ [$-0.41$, 0.11] & .268 & .548\\
-Science Fiction & 563 & 0.61 & $-0.16$ [$-0.29$, $-0.02$] & .022 & .092\\
-Drama & 2,205 & $-0.87$ & $-0.40$ [$-0.51$, $-0.29$] & $<$.001 & $<$.001\\
-\bottomrule
-\end{tabular}
-\vspace{2pt}
-
-{\footnotesize Raw: difference in mean log revenue (with vs.\ without the genre). Adjusted: coefficient
-in the full model. $p$: unadjusted HC3 Wald test. $q$: BH-adjusted across the 17 genres.}
-\end{table}
-
-\emph{Release month.} June and December are about 16--18\% above the average month after adjustment,
-with $p\approx0.02$ before any correction for 12 months. In 2000--2016 only, the summer (May--July)
-coefficient falls from 0.24 to 0.11, while the holiday (November--December) coefficient stays near
-0.20.
-
-\emph{Sensitivity.} Table~\ref{tab:sens} re-estimates the key coefficients with different cleaning
-thresholds, on subsets, without influential observations (Cook's $D>4/n$), and with median regression.
-
-\begin{table*}[t]
-\caption{Key Coefficients Under Alternative Specifications (95\% Confidence Intervals)}
-\label{tab:sens}
-\centering
-\setlength{\tabcolsep}{4pt}
-\footnotesize
-\begin{tabular}{lrccccc}
-\toprule
-Specification & $n$ & Budget elasticity & Sequel & Drama & Animation & Horror\\
-\midrule
-Main (threshold \$10k) & 4,692 & 0.84 [0.79, 0.89] & 0.63 [0.52, 0.73] & $-0.40$ [$-0.51$, $-0.29$] & 0.28 [0.08, 0.48] & 0.18 [0.00, 0.36] \\
-No threshold & 4,778 & 0.83 [0.76, 0.91] & 0.68 [0.55, 0.80] & $-0.36$ [$-0.50$, $-0.22$] & 0.38 [0.17, 0.60] & 0.29 [0.09, 0.49] \\
-Threshold \$1k & 4,722 & 0.85 [0.79, 0.90] & 0.63 [0.51, 0.74] & $-0.39$ [$-0.51$, $-0.27$] & 0.37 [0.16, 0.58] & 0.20 [0.01, 0.38] \\
-Threshold \$100k & 4,569 & 0.80 [0.75, 0.84] & 0.61 [0.51, 0.70] & $-0.32$ [$-0.42$, $-0.23$] & 0.26 [0.08, 0.44] & 0.19 [0.04, 0.35] \\
-Threshold \$1M & 4,189 & 0.75 [0.70, 0.79] & 0.54 [0.46, 0.63] & $-0.26$ [$-0.34$, $-0.17$] & 0.19 [0.01, 0.36] & 0.22 [0.09, 0.35] \\
-U.S., English only & 3,791 & 0.88 [0.81, 0.95] & 0.58 [0.46, 0.69] & $-0.40$ [$-0.52$, $-0.27$] & 0.26 [0.04, 0.47] & 0.23 [0.05, 0.42] \\
-Drop Cook's $D>4/n$ & 4,431 & 0.85 [0.81, 0.88] & 0.57 [0.49, 0.65] & $-0.33$ [$-0.42$, $-0.25$] & 0.32 [0.16, 0.47] & 0.25 [0.12, 0.38] \\
-Released 2000--2016 & 3,260 & 0.88 [0.82, 0.94] & 0.65 [0.52, 0.77] & $-0.45$ [$-0.59$, $-0.31$] & 0.36 [0.15, 0.58] & 0.25 [0.01, 0.48] \\
-Median regression$^\dagger$ & 4,692 & 0.85 [0.81, 0.88] & 0.49 [0.37, 0.61] & $-0.34$ [$-0.44$, $-0.25$] & 0.34 [0.13, 0.55] & 0.27 [0.13, 0.42] \\
-\bottomrule
-\end{tabular}
-\vspace{2pt}
-
-{\footnotesize Coefficients on the log-revenue scale. Threshold: minimum budget and revenue. OLS rows use HC3
-robust standard errors. $^\dagger$Median regression uses the default kernel-based robust covariance of
-\texttt{statsmodels} QuantReg. Intervals are not adjusted for multiple comparisons. Source:
-\texttt{results/threshold\_sensitivity.csv} and \texttt{results/sensitivity\_analyses.csv}.}
-\end{table*}
-
-\emph{Sequel coding.} When TMDB's collection field is used directly, series originators get a larger
-coefficient (1.14) than actual sequels (0.86), which is why the main model uses the stricter sequel
-definition.
-
-\emph{Prediction.} Within the training years, forward-chaining validation gives an RMSE of 1.46 for
-OLS and 1.43 for gradient boosting, the same ordering as on the test set.
-
-\emph{Audit of the earlier data.} Of the 2,212 matched films with TMDB revenue above \$50M, 96.9\% are
-within a factor of $10^{\pm0.2}$ of one-tenth of the TMDB value (Fig.~\ref{fig:audit}); films below
-\$50M match TMDB, and budgets agree for 94\% of the matched films. In the IMDb check, the median ratio
-of the earlier ``worldwide'' revenue to U.S.\ domestic gross is 0.23, compared with 2.3 for TMDB
-(TMDB is below the domestic gross for 3.6\% of these films). All 67 films from before 1930 in the
-earlier modeling file have non-zero trailer statistics; we could not trace how these fields or the
-2,730 extra revenue values were created. Trailer likes were the most important feature in the
-earlier XGBoost model.
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.75\columnwidth]{fig8_prior_data_audit.png}
-\caption{Revenue in the earlier project's data file versus TMDB for matched films. Above \$50M
-(vertical line), the earlier values lie near the line where they equal one-tenth of TMDB.}
-\label{fig:audit}
-\end{figure}
-
 \onecolumn
 \section{Code}
 All code, data, and outputs are in the public repository
