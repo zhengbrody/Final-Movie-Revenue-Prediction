@@ -821,7 +821,6 @@ def main(n_boot: int = 1000):
                          "ci_hi": res.conf_int()[1], "p": res.pvalues})
     coef["pct_effect"] = np.exp(coef["coef"]) - 1
     coef.to_csv(RESULTS / "regression_full_model.csv")
-    inv = {v: k for k, v in gcols.items()}
     gt = g_marg.copy()
     gt["cond_coef"] = [res.params[gcols[g]] for g in gt["genre"]]
     gt["cond_lo"] = [res.conf_int().loc[gcols[g], 0] for g in gt["genre"]]

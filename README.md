@@ -29,13 +29,13 @@ The paper is in [`Paper.pdf`](Paper.pdf) (LaTeX source in [`paper/`](paper/)).
 
 | # | Finding | Evidence |
 |---|---------|----------|
-| 1 | **Budget dominates.** Revenue scales almost one-for-one with budget (simple elasticity 0.98), so the revenue/budget multiple is flat in budget. Conditional elasticity: **0.84** (95% CI 0.79–0.89). | Paper Fig. 2, §V-A |
-| 2 | **Budget explains ~62% of explained variance.** Pre-release features reach R² = 0.503. Shapley shares: budget 0.310, genre 0.065 (13%), release month 0.021 (4%), sequel 0.025 (5%), runtime/language/U.S. 0.080 (16%). | Paper Table III |
-| 3 | **Raw genre gaps are mostly budget gaps.** Adventure earns ≈4× more unconditionally but no more after controls. Horror goes from −0.52 to +0.18 log points. Robust conditional effects: Family **+34%**, Animation **+33%**, Drama **−33%** (FDR q < 0.05). | Paper Fig. 3, Table II |
-| 4 | **Seasonality is real but smaller than it looks.** Big films go to summer and the holidays. After controls, the best-to-worst month spread shrinks from 1.40 to 0.57 log points: July **+36%**, June +18%, December +16%, September **−23%** vs. the average month. | Paper Fig. 4 |
-| 5 | **Nonlinear models don't help.** Test RMSE: OLS 1.65, tuned gradient boosting 1.63 (paired difference CI includes 0). All tuning uses forward-chaining validation inside the training years. The typical error is ≈5× in dollars; only 43% of predictions fall within 2× of actual revenue. | Paper Table IV |
-| 6 | **Leakage inflates accuracy.** Adding post-release votes/popularity raises test R² from 0.51 to 0.59–0.63. A naive "franchise" flag also leaks: series *originators* look better than sequels because only hits get sequels. | Paper §V-E |
-| 7 | **The earlier project's revenue data is unreliable.** For matched films above ~$50M, revenue is about **one-tenth** of TMDB (Avatar: $292M instead of $2.92B), and for all 413 films with US domestic gross > $50M in IMDb it is **below the domestic gross**. 2,730 films without TMDB revenue carry a revenue value, and trailer counts are implausible (7.6% negative). With this revenue column the budget elasticity is 0.47 instead of 0.87. | Paper Fig. 5, §VI |
+| 1 | **Budget dominates.** Revenue scales almost one-for-one with budget (simple elasticity 0.98), so the revenue/budget multiple is flat in budget. Conditional elasticity: **0.84** (95% CI 0.79–0.89). | Paper Fig. 1, §IV-A |
+| 2 | **Budget explains ~62% of explained variance.** Pre-release features reach R² = 0.503. Shapley shares: budget 0.310, genre 0.065 (13%), release month 0.021 (4%), sequel 0.025 (5%), runtime/language/U.S. 0.080 (16%). | Paper Table I |
+| 3 | **Raw genre gaps are mostly budget gaps.** Adventure earns ≈4× more unconditionally but no more after controls. Horror goes from −0.52 to +0.18 log points. Robust conditional effects: Family **+34%**, Animation **+33%**, Drama **−33%** (FDR q < 0.05). | Paper Fig. 2, Table IV |
+| 4 | **Seasonality is real but smaller than it looks.** Big films go to summer and the holidays. After controls, the best-to-worst month spread shrinks from 1.40 to 0.57 log points: July **+36%**, June +18%, December +16%, September **−23%** vs. the average month. | Paper Fig. 3 |
+| 5 | **Nonlinear models don't help.** Test RMSE: OLS 1.65, tuned gradient boosting 1.63 (paired difference CI includes 0). All tuning uses forward-chaining validation inside the training years. The typical error is ≈5× in dollars; only 43% of predictions fall within 2× of actual revenue. | Paper Table II |
+| 6 | **Leakage inflates accuracy.** Adding post-release votes/popularity raises test R² from 0.51 to 0.59–0.63. A naive "franchise" flag also leaks: series *originators* look better than sequels because only hits get sequels. | Paper §IV-E |
+| 7 | **The earlier project's revenue data is unreliable.** For matched films above ~$50M, revenue is about **one-tenth** of TMDB (Avatar: $292M instead of $2.92B), and for all 413 films with US domestic gross > $50M in IMDb it is **below the domestic gross**. 2,730 films without TMDB revenue carry a revenue value, and trailer counts are implausible (7.6% negative). With this revenue column the budget elasticity is 0.47 instead of 0.87. | Paper Fig. 5, §V |
 
 ---
 
@@ -65,7 +65,7 @@ All tables go to `results/`, all figures to `figures/`, and every number in the 
 ```
 Final-Movie-Revenue-Prediction/
 ├── README.md                     # This file
-├── Paper.pdf                     # Final report: 6-page body + references + code appendix (IEEE format)
+├── Paper.pdf                     # Final report: 4-page body + references; Appendix A results, Appendix B code
 ├── paper/main.tex                # LaTeX source of the paper
 ├── paper/make_code_excerpt.py    # Writes the code appendix (paper/code_excerpt.py) from run_analysis.py
 ├── run_analysis.py               # Main reproducible pipeline (9 stages)
